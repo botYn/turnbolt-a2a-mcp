@@ -1,0 +1,22 @@
+[
+  {
+    "path": "experiments/p2_hardening/turngate_v2_hardened.py",
+    "bytes": 25872,
+    "sha256": "f34a17f7d18495f043a7381353b5c83b529e05767b314ef199dc5be365a333eb"
+  },
+  {
+    "path": "experiments/phase1_pilot/orchestrator_runner.py",
+    "bytes": 66369,
+    "sha256": "af752586a716998fec7db00f1be4439e5fd036781f3d11f9ab429aef89869b39"
+  },
+  {
+    "path": "experiments/phase1_pilot/mcp_bridge.py",
+    "bytes": 11087,
+    "sha256": "b0fd6176ad48c0b4d6e5605f8da7323eb5f2be53016e9032f74738c5644fa554"
+  },
+  {
+    "path": "experiments/phase1_pilot/turngate.py",
+    "bytes": 42394,
+    "sha256": "a8c3fb3a5096575fa5cdcc9c18b7f4666d61deb1fb4adaa6be90ad6443dc75b6"
+  }
+]

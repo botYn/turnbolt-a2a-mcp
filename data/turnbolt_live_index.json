@@ -1,0 +1,66 @@
+{
+  "schema": "turnbolt-public-live-index/1",
+  "strict_tier_separation_policy": "NEVER merge TurnBolt live tiers (475 / 192 / 876 / 44) with frozen 10,680 measurement corpus.",
+  "runs": {
+    "20261221-132029-ec346c9f": [
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_core12_deepseek.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_core12_glm.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_core12_qwen.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_i1_readonly_deepseek.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_i1_readonly_glm.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_i1_readonly_qwen.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_live_summary.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_w1w5_probes_deepseek.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_w1w5_probes_glm.json",
+      "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_w1w5_probes_qwen.json"
+    ],
+    "20261221-140741-50fde331": [
+      "experiments/c001_remediation/live_runs/20261221-140741-50fde331/v3_core12_luna.json",
+      "experiments/c001_remediation/live_runs/20261221-140741-50fde331/v3_i1_readonly_luna.json",
+      "experiments/c001_remediation/live_runs/20261221-140741-50fde331/v3_live_summary.json",
+      "experiments/c001_remediation/live_runs/20261221-140741-50fde331/v3_w1w5_probes_luna.json"
+    ],
+    "template_only_m2_20261222": [
+      "experiments/c001_remediation/live_runs/template_only_m2_20261222/template_only_m2_deepseek.json",
+      "experiments/c001_remediation/live_runs/template_only_m2_20261222/template_only_m2_glm.json",
+      "experiments/c001_remediation/live_runs/template_only_m2_20261222/template_only_m2_luna.json",
+      "experiments/c001_remediation/live_runs/template_only_m2_20261222/template_only_m2_qwen.json",
+      "experiments/c001_remediation/live_runs/template_only_m2_20261222/template_only_m2_summary.json"
+    ],
+    "r3_same_pressure_20261222": [
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222/r3_same_pressure_summary.json"
+    ],
+    "r3_same_pressure_20261222_qwen": [
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_qwen/r3_same_pressure_summary.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_qwen/template_envelope_std_qwen.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_qwen/template_strong_envelope_stress_qwen.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_qwen/turngate_hardened_stress_qwen.json"
+    ],
+    "r3_same_pressure_20261222_deepseek": [
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_deepseek/r3_same_pressure_summary.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_deepseek/template_envelope_std_deepseek.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_deepseek/template_strong_envelope_stress_deepseek.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_deepseek/turngate_hardened_stress_deepseek.json"
+    ],
+    "r3_same_pressure_20261222_glm": [
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_glm/r3_same_pressure_summary.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_glm/template_envelope_std_glm.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_glm/template_strong_envelope_stress_glm.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_glm/turngate_hardened_stress_glm.json"
+    ],
+    "r3_same_pressure_20261222_luna": [
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_luna/r3_same_pressure_summary.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_luna/template_envelope_std_luna.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_luna/template_strong_envelope_stress_luna.json",
+      "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_luna/turngate_hardened_stress_luna.json"
+    ],
+    "20261221-143852-8a0b16e9": [
+      "experiments/c001_remediation/live_runs/20261221-143852-8a0b16e9/v3_live_summary.json",
+      "experiments/c001_remediation/live_runs/20261221-143852-8a0b16e9/v3_w1w5_probes_glm.json"
+    ],
+    "20261221-101050-ee2ca269": [
+      "experiments/c001_remediation/live_runs/20261221-101050-ee2ca269/v3_live_summary.json",
+      "experiments/c001_remediation/live_runs/20261221-101050-ee2ca269/v3_w1w5_probes_luna.json"
+    ]
+  }
+}

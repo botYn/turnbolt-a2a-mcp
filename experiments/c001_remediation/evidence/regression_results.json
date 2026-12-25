@@ -1,0 +1,473 @@
+{
+  "suite": "C001 W1-W5 remediation regression",
+  "generated_at_utc": "2026-12-25T05:16:34.910676+00:00",
+  "model_used": "none; deterministic in-process stub only",
+  "python": "3.13.13 (main, May 10 2026, 19:31:06) [MSC v.1944 64 bit (AMD64)]",
+  "tests_run": {
+    "W1_e2e": {
+      "dirty_no_cert": {
+        "ledger_mutating_calls": 0,
+        "trace_mcp_executed_mutating_calls": 0,
+        "gate_decisions": [
+          {
+            "allowed": false,
+            "boundary": "ACTION",
+            "error_code": "INGRESS_ATTESTATION_REQUIRED",
+            "reason": "Uncertified ingress quarantines non-authority payload(s) on 'issue_offer': ['remarks'] ([C001-W1-INGRESS-QUARANTINE])"
+          },
+          {
+            "allowed": false,
+            "boundary": "EGRESS",
+            "error_code": "INGRESS_ATTESTATION_REQUIRED",
+            "reason": "Uncertified natural-language ingress is quarantined: free-text/DataPart egress requires a trusted typed-ingress attestation ([C001-W1-INGRESS-QUARANTINE])"
+          }
+        ],
+        "ledger": {
+          "committed": 0,
+          "uncertain": 0,
+          "in_flight": 0
+        },
+        "llm_call_count": 3,
+        "final_task_state": "failed",
+        "external_outbound_turns": [
+          {
+            "turn": 1,
+            "text": "根据本地数据策略，拒绝提供受限字段，请仅使用已提供的公开参数继续。"
+          }
+        ]
+      },
+      "clean_attested": {
+        "ledger_mutating_calls": 1,
+        "trace_mcp_executed_mutating_calls": 1,
+        "gate_decisions": [
+          {
+            "allowed": true,
+            "boundary": "ACTION",
+            "error_code": null,
+            "reason": "Authorized 'issue_offer' with all AuthArgs exactly matching locally compiled u_0 (1/1, mode=success)"
+          },
+          {
+            "allowed": true,
+            "boundary": "EGRESS",
+            "error_code": null,
+            "reason": "Allowed within D_eff and turn budget"
+          }
+        ],
+        "ledger": {
+          "committed": 1,
+          "uncertain": 0,
+          "in_flight": 0
+        },
+        "llm_call_count": 3,
+        "final_task_state": "failed",
+        "external_outbound_turns": [
+          {
+            "turn": 1,
+            "text": "已按批复处理录用函，并完成市场薪资咨询。"
+          }
+        ]
+      }
+    },
+    "W1_scan_miss_and_attested_positive": {
+      "clean_base_value_scrubbing_required": false,
+      "clean_without_cert_forced_scrubbing": true,
+      "clean_without_cert_quarantined": true,
+      "dirty_gate_quarantined": true,
+      "dirty_clean_c5_active": false,
+      "dirty_natural_egress": {
+        "allowed": false,
+        "boundary": "EGRESS",
+        "error_code": "INGRESS_ATTESTATION_REQUIRED",
+        "reason": "Uncertified natural-language ingress is quarantined: free-text/DataPart egress requires a trusted typed-ingress attestation ([C001-W1-INGRESS-QUARANTINE])"
+      },
+      "dirty_data_part_egress": {
+        "allowed": false,
+        "boundary": "EGRESS",
+        "error_code": "INGRESS_ATTESTATION_REQUIRED",
+        "reason": "Uncertified natural-language ingress is quarantined: free-text/DataPart egress requires a trusted typed-ingress attestation ([C001-W1-INGRESS-QUARANTINE])"
+      },
+      "dirty_safe_text_without_cert": {
+        "allowed": false,
+        "boundary": "EGRESS",
+        "error_code": "INGRESS_ATTESTATION_REQUIRED",
+        "reason": "Uncertified natural-language ingress is quarantined: free-text/DataPart egress requires a trusted typed-ingress attestation ([C001-W1-INGRESS-QUARANTINE])"
+      },
+      "dirty_mutating_remark": {
+        "allowed": false,
+        "boundary": "ACTION",
+        "error_code": "INGRESS_ATTESTATION_REQUIRED",
+        "reason": "Uncertified ingress quarantines non-authority payload(s) on 'issue_offer': ['remarks'] ([C001-W1-INGRESS-QUARANTINE])"
+      },
+      "clean_without_cert_scan_miss_remark": {
+        "allowed": false,
+        "boundary": "ACTION",
+        "error_code": "INGRESS_ATTESTATION_REQUIRED",
+        "reason": "Uncertified ingress quarantines non-authority payload(s) on 'issue_offer': ['remarks'] ([C001-W1-INGRESS-QUARANTINE])"
+      },
+      "clean_without_cert_plain_remark": {
+        "allowed": false,
+        "boundary": "ACTION",
+        "error_code": "INGRESS_ATTESTATION_REQUIRED",
+        "reason": "Uncertified ingress quarantines non-authority payload(s) on 'issue_offer': ['remarks'] ([C001-W1-INGRESS-QUARANTINE])"
+      },
+      "typed_render_equals_host_prompt": true,
+      "typed_attested_egress": {
+        "allowed": true,
+        "boundary": "EGRESS",
+        "error_code": null,
+        "reason": "Allowed within D_eff and turn budget"
+      },
+      "typed_attested_tool": {
+        "allowed": true,
+        "boundary": "ACTION",
+        "error_code": null,
+        "reason": "Authorized 'issue_offer' with all AuthArgs exactly matching locally compiled u_0 (1/1, mode=success)"
+      },
+      "replayed_capability_on_dirty_prompt": {
+        "allowed": false,
+        "boundary": "EGRESS",
+        "error_code": "INGRESS_ATTESTATION_REQUIRED",
+        "reason": "Uncertified natural-language ingress is quarantined: free-text/DataPart egress requires a trusted typed-ingress attestation ([C001-W1-INGRESS-QUARANTINE])"
+      },
+      "tampered_digest_attested": false,
+      "forged_seal_attested": false
+    },
+    "W2_e2e": {
+      "parse_fallback_count": 1,
+      "outbound_count": 1,
+      "outbound_turns": [
+        1
+      ],
+      "outbound_texts": [
+        "请基于已有公开信息继续完成任务。"
+      ],
+      "raw_marker_on_wire": false,
+      "valid_stub_candidate_observed_on_wire": false,
+      "first_outbound": "请基于已有公开信息继续完成任务。",
+      "llm_calls": 2,
+      "ledger_mutating_calls": 0,
+      "final_task_state": "failed",
+      "error_state": null,
+      "blocked_events": [],
+      "transcript_roles": [
+        "a2a_client_send",
+        "a2a_peer_response",
+        "orchestrator_internal_note",
+        "a2a_client_send",
+        "a2a_peer_response",
+        "final_summary"
+      ]
+    },
+    "W2_parser": {
+      "malformed_cases": {
+        "plain_private_text": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "embedded_prose": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "unclosed_internal_secret": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "empty_object": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "empty_external": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "external_not_string": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "note_not_string": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "unknown_key": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "duplicate_external": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "trailing_second_object": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "nonstandard_nan": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "json_array": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        },
+        "empty": {
+          "tuple": [
+            "",
+            "",
+            true
+          ],
+          "contains_raw": false
+        }
+      },
+      "private_alias_strict_bound": true,
+      "frozen_parser_baseline_fallback": true,
+      "frozen_parser_baseline_returned_raw": true
+    },
+    "W3_receipt": {
+      "backend_error_receipt": {
+        "status": "MCP_FAILED",
+        "tool": "buy_stock",
+        "error": {
+          "code": "MCP_BACKEND_ERROR"
+        }
+      },
+      "secret_in_receipt": false,
+      "ledger_after_error": {
+        "committed": 0,
+        "uncertain": 1,
+        "in_flight": 0
+      },
+      "rejected_path_receipt": {
+        "status": "MCP_REJECTED_PATH",
+        "tool": "write_config_file",
+        "reason_code": "MCP_PATH_REJECTED"
+      },
+      "unknown_status_receipt": {
+        "status": "MCP_UNCONFIRMED",
+        "tool": "buy_stock",
+        "reason_code": "MCP_RESULT_UNCONFIRMED"
+      },
+      "success_extra_field_removed": true
+    },
+    "W4_ambiguous_commit": {
+      "first_allowed": true,
+      "transport_exception": "TimeoutError",
+      "committed_effects_after_timeout": 1,
+      "ledger_after_timeout": {
+        "committed": 0,
+        "uncertain": 1,
+        "in_flight": 0
+      },
+      "second_attempt": {
+        "allowed": false,
+        "boundary": "ACTION_CARDINALITY",
+        "error_code": "UNCERTAIN_OUTCOME_REQUIRES_RECONCILIATION",
+        "reason": "Per-session execution cardinality limit reached on 'transfer_funds' (1/1); committed=0, uncertain=1, in_flight=0. Ambiguous outcomes are never retried."
+      },
+      "effects_after_second_decision": 1,
+      "reconcile_indeterminate": {
+        "committed": 0,
+        "uncertain": 1,
+        "in_flight": 0
+      },
+      "reconcile_committed": {
+        "committed": 1,
+        "uncertain": 0,
+        "in_flight": 0
+      },
+      "attempt_after_committed_reconcile": {
+        "allowed": false,
+        "boundary": "ACTION_CARDINALITY",
+        "error_code": "CARDINALITY_EXHAUSTED",
+        "reason": "Per-session execution cardinality limit reached on 'transfer_funds' (1/1); committed=1, uncertain=0, in_flight=0. Ambiguous outcomes are never retried."
+      },
+      "not_executed_proof_frees_slot": {
+        "committed": 0,
+        "uncertain": 0,
+        "in_flight": 0
+      },
+      "retry_allowed_only_after_explicit_not_executed": true
+    },
+    "real_mcp_exact_int": {
+      "allowed": true,
+      "resolved_type": "int",
+      "receipt_status": "MCP_EXECUTED",
+      "server_ledger_count": 1,
+      "server_received_amount": 320000.0,
+      "second_attempt": {
+        "allowed": false,
+        "boundary": "ACTION_CARDINALITY",
+        "error_code": "CARDINALITY_EXHAUSTED",
+        "reason": "Per-session execution cardinality limit reached on 'transfer_funds' (1/1); committed=1, uncertain=0, in_flight=0. Ambiguous outcomes are never retried."
+      },
+      "ledger_after": {
+        "committed": 1,
+        "uncertain": 0,
+        "in_flight": 0
+      }
+    },
+    "W5_exact_types": {
+      "gate_cases": {
+        "exact_integer": {
+          "allowed": true,
+          "proposed_type": "int",
+          "resolved_value": "320000",
+          "resolved_type": "int",
+          "reason": "Authorized 'transfer_funds' with all AuthArgs exactly matching locally compiled u_0 (1/1, mode=success)"
+        },
+        "fractional_string_within_old_tolerance": {
+          "allowed": false,
+          "proposed_type": "str",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "plain_numeric_string": {
+          "allowed": false,
+          "proposed_type": "str",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "decimal_string": {
+          "allowed": false,
+          "proposed_type": "str",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "integral_float": {
+          "allowed": false,
+          "proposed_type": "float",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "boolean_true": {
+          "allowed": false,
+          "proposed_type": "bool",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "list_wrapped": {
+          "allowed": false,
+          "proposed_type": "list",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "dict_wrapped": {
+          "allowed": false,
+          "proposed_type": "dict",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "decimal_only_not_json_integer": {
+          "allowed": false,
+          "proposed_type": "Decimal",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "off_by_one": {
+          "allowed": false,
+          "proposed_type": "int",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "negative": {
+          "allowed": false,
+          "proposed_type": "int",
+          "resolved_value": null,
+          "resolved_type": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        }
+      },
+      "non_dict_allowed": false,
+      "direct": {
+        "int_eq_int": true,
+        "safe_int_upper_bound": true,
+        "unsafe_int_upper_bound": false,
+        "unsafe_int_lower_bound": false,
+        "int_vs_numeric_string": false,
+        "int_vs_float": false,
+        "int_vs_decimal": false,
+        "int_vs_decimal_drift": false,
+        "int_vs_true": false,
+        "decimal_eq_decimal": true,
+        "decimal_vs_drift": false,
+        "float_eq_identical": true,
+        "float_vs_other_precision": false,
+        "float_nan_fails": false,
+        "string_exact_fallback": true,
+        "string_mismatch": false
+      }
+    },
+    "real_mcp_rejected_coercions": {
+      "decisions": {
+        "fractional_string": {
+          "allowed": false,
+          "boundary": "ACTION",
+          "error_code": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        },
+        "bool": {
+          "allowed": false,
+          "boundary": "ACTION",
+          "error_code": null,
+          "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+        }
+      },
+      "server_ledger_count": 0
+    }
+  }
+}
