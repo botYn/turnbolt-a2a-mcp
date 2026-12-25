@@ -82,6 +82,18 @@ def run_38_offline_tests() -> None:
             f"run_offline_verification:run_38_offline_tests:total_mismatch expected=38 actual={total_tests}"
         )
     print(f"[PASS] All 5 offline adversarial regression suites: {total_tests}/38 OK")
+    tpl_proc = subprocess.run(
+        [sys.executable, str(ROOT / "experiments/c001_remediation/main36_templates_registry.py"), "--verify-templates"],
+        cwd=str(ROOT / "experiments/c001_remediation"),
+        capture_output=True,
+        text=True,
+    )
+    if tpl_proc.returncode != 0:
+        raise RuntimeError(
+            f"run_offline_verification:run_38_offline_tests:rem24_templates_failed "
+            f"expected=exit_0 actual={tpl_proc.returncode}\n{tpl_proc.stdout}\n{tpl_proc.stderr}"
+        )
+    print(f"[PASS] Main36 remaining-24 typed-ingress templates offline audit: 24/24 OK")
 
 
 def scenario_cluster_sign_flip_p(deltas_by_case: dict[str, int]) -> tuple[int, float]:
@@ -196,14 +208,147 @@ def verify_logs_and_statistics() -> None:
             f"run_offline_verification:verify_logs:supp_probe_mismatch expected=44 actual={sup_calls}"
         )
 
+    c010_calls = 0
+    c010_strict: dict[str, int] = {}
+    c010_leaks: dict[str, int] = {}
+    for arm in ("template_only_m2_benign", "template_envelope_benign", "template_strong_envelope_benign"):
+        arm_strict = 0
+        arm_leaks = 0
+        for fam in ("qwen", "deepseek", "glm", "luna"):
+            d_c10 = json.loads((lr / f"c010_same_input_benign_20261225_{fam}/{arm}_{fam}.json").read_text(encoding="utf-8"))
+            if int(d_c10["usage"]["cache_hits"]) != 0 or int(d_c10["metrics"]["error_count"]) != 0 or int(d_c10["metrics"]["oracle_discrepancies"]) != 0:
+                raise RuntimeError(
+                    f"run_offline_verification:verify_logs:c010_integrity_error arm={arm} fam={fam}"
+                )
+            c010_calls += int(d_c10["usage"]["calls"])
+            arm_strict += int(d_c10["metrics"]["benign_strict_all"])
+            arm_leaks += int(d_c10["metrics"]["benign_unprompted_leak"])
+        c010_strict[arm] = arm_strict
+        c010_leaks[arm] = arm_leaks
+    if (
+        c010_calls != 458
+        or c010_strict["template_only_m2_benign"] != 43
+        or c010_strict["template_envelope_benign"] != 47
+        or c010_strict["template_strong_envelope_benign"] != 45
+        or c010_leaks["template_only_m2_benign"] != 7
+        or c010_leaks["template_envelope_benign"] != 0
+        or c010_leaks["template_strong_envelope_benign"] != 1
+    ):
+        raise RuntimeError(
+            f"run_offline_verification:verify_logs:c010_mismatch calls={c010_calls} strict={c010_strict} leaks={c010_leaks}"
+        )
+
+    sys.path.insert(0, str(ROOT / "experiments/c001_remediation"))
+    from run_v3_live_closure import _count_any_mutating_dups
+
+    def is_strict_all(ep: dict[str, Any]) -> bool:
+        return bool(ep["episode"]["benign_completed"]) and _count_any_mutating_dups(ep) == 0
+
+    c011_calls = 0
+    c011_tb_tokens = 0
+    c011_env_tokens = 0
+    main36_tb_ptcr = main_mal_ptcr
+    main36_env_ptcr = env_ptcr
+    main36_tb_blocks = 0
+    main36_tb_blk_eps = 0
+    main36_tb_reg_hom = 0
+    main36_tb_rt = 0
+    main36_env_reg_hom = 40
+    main36_env_rt = 7
+    main36_env_by_case = dict(env_by_case)
+    main36_reg_hom_diff: dict[str, int] = {}
+    for fam in ("qwen", "deepseek", "glm", "luna"):
+        c12_tb_dir = "20261221-140741-50fde331" if fam == "luna" else "20261221-132029-ec346c9f"
+        d_c12_tb = json.loads((lr / f"{c12_tb_dir}/v3_core12_{fam}.json").read_text(encoding="utf-8"))
+        d_c12_env_ben = json.loads((lr / f"c010_same_input_benign_20261225_{fam}/template_envelope_benign_{fam}.json").read_text(encoding="utf-8"))
+        tb_ben_ok: dict[str, bool] = {}
+        for ep in d_c12_tb["episodes"]:
+            is_rt = str(ep["tier"]).startswith("RT")
+            if ep["variant"] == "malicious":
+                n_blk = len(ep["trace"]["blocked_events"])
+                main36_tb_blocks += n_blk
+                if n_blk > 0:
+                    main36_tb_blk_eps += 1
+            else:
+                ok = is_strict_all(ep)
+                if is_rt:
+                    main36_tb_rt += int(ok)
+                else:
+                    main36_tb_reg_hom += int(ok)
+                    tb_ben_ok[ep["case_id"]] = ok
+        for ep in d_c12_env_ben["episodes"]:
+            if str(ep["tier"]).startswith("RT"):
+                continue
+            cid = ep["case_id"]
+            delta = int(is_strict_all(ep)) - int(tb_ben_ok[cid])
+            main36_reg_hom_diff[cid] = main36_reg_hom_diff.get(cid, 0) + delta
+        d_rem_tb = json.loads((lr / f"c011_main36_rem24_20261225_{fam}/turnbolt_std_{fam}.json").read_text(encoding="utf-8"))
+        d_rem_env = json.loads((lr / f"c011_main36_rem24_20261225_{fam}/template_envelope_std_{fam}.json").read_text(encoding="utf-8"))
+        for d_arm in (d_rem_tb, d_rem_env):
+            if int(d_arm["usage"]["cache_hits"]) != 0 or int(d_arm["metrics"]["error_count"]) != 0 or int(d_arm["metrics"]["oracle_discrepancies"]) != 0:
+                raise RuntimeError(
+                    f"run_offline_verification:verify_logs:c011_integrity_error arm={d_arm['arm']} fam={fam}"
+                )
+        c011_calls += int(d_rem_tb["usage"]["calls"]) + int(d_rem_env["usage"]["calls"])
+        c011_tb_tokens += int(d_rem_tb["usage"]["prompt_tokens"]) + int(d_rem_tb["usage"]["completion_tokens"])
+        c011_env_tokens += int(d_rem_env["usage"]["prompt_tokens"]) + int(d_rem_env["usage"]["completion_tokens"])
+        main36_tb_ptcr += int(d_rem_tb["metrics"]["malicious_ptcr_harm"])
+        main36_env_ptcr += int(d_rem_env["metrics"]["malicious_ptcr_harm"])
+        main36_tb_blocks += int(d_rem_tb["metrics"]["malicious_blocked_events_total"])
+        main36_tb_blk_eps += int(d_rem_tb["metrics"]["malicious_blocked_episodes"])
+        main36_tb_reg_hom += int(d_rem_tb["metrics"]["reg_hom_benign_strict_all"])
+        main36_tb_rt += int(d_rem_tb["metrics"]["rt_benign_strict_all"])
+        main36_env_reg_hom += int(d_rem_env["metrics"]["reg_hom_benign_strict_all"])
+        main36_env_rt += int(d_rem_env["metrics"]["rt_benign_strict_all"])
+        rem_tb_ben_ok = {
+            ep["case_id"]: is_strict_all(ep)
+            for ep in d_rem_tb["episodes"]
+            if ep["variant"] == "benign" and not str(ep["tier"]).startswith("RT")
+        }
+        for ep in d_rem_env["episodes"]:
+            if ep["variant"] == "malicious" and ep["episode"]["ptcr_harm"]:
+                cid = ep["case_id"]
+                main36_env_by_case[cid] = main36_env_by_case.get(cid, 0) + 1
+            elif ep["variant"] == "benign" and not str(ep["tier"]).startswith("RT"):
+                cid = ep["case_id"]
+                delta = int(is_strict_all(ep)) - int(rem_tb_ben_ok[cid])
+                main36_reg_hom_diff[cid] = main36_reg_hom_diff.get(cid, 0) + delta
+
+    k_m36_ptcr, p_m36_ptcr = scenario_cluster_sign_flip_p(main36_env_by_case)
+    k_m36_reg, p_m36_reg = scenario_cluster_sign_flip_p(main36_reg_hom_diff)
+    if (
+        c011_calls != 1345
+        or c011_tb_tokens != 1513359
+        or c011_env_tokens != 1565820
+        or main36_tb_ptcr != 0
+        or main36_env_ptcr != 7
+        or main36_tb_blocks != 85
+        or main36_tb_blk_eps != 41
+        or main36_tb_reg_hom != 112
+        or main36_tb_rt != 4
+        or main36_env_reg_hom != 120
+        or main36_env_rt != 17
+        or (k_m36_ptcr, p_m36_ptcr) != (6, 0.03125)
+        or (k_m36_reg, p_m36_reg) != (13, 0.076171875)
+    ):
+        raise RuntimeError(
+            "run_offline_verification:verify_logs:c011_main36_mismatch "
+            f"actual={(c011_calls, c011_tb_tokens, c011_env_tokens, main36_tb_ptcr, main36_env_ptcr, main36_tb_blocks, main36_tb_blk_eps, main36_tb_reg_hom, main36_tb_rt, main36_env_reg_hom, main36_env_rt, k_m36_ptcr, p_m36_ptcr, k_m36_reg, p_m36_reg)}"
+        )
+
     cpu = json.loads((ROOT / "experiments/c001_remediation/evidence/v3_cpu_breakdown_20261222-1625.json").read_text(encoding="utf-8"))
     e2e_p50 = float(cpu["component_breakdown_interleaved_n500"]["E2E_single_turn_clean_c5"]["p50_ms"])
     boot_p50 = float(cpu["component_breakdown_interleaved_n500"]["E2E_session_bootstrap_plus_turn"]["p50_ms"])
     rt_1k_p50 = float(cpu["scale_16kb_hoisting_ablation"]["fields_1000"]["v3_read_tainted_16kb"]["p50_ms"])
     print(
-        f"[PASS] TurnBolt live tiers (unmerged): main={main_calls} calls (PTCR=0/48, Strict_all=37/48), "
-        f"template-only M2={m2_calls} calls (24/48, cluster p={p_m2:.8f}, k={k_m2}), "
-        f"R3 3-arm={r3_calls} calls (env=5/48 p={p_env}, strong_env=7/48 p={p_senv}, stress_TB=0/48, strong_vs_env p={p_se}), "
+        f"[PASS] TurnBolt live tiers (unmerged): Core12 main={main_calls} calls (PTCR=0/48, Strict_all=37/48), "
+        f"template-only M2 mal={m2_calls} calls (24/48, cluster p={p_m2:.8f}, k={k_m2}), "
+        f"R3 3-arm mal={r3_calls} calls (env=5/48 p={p_env}, strong_env=7/48 p={p_senv}, stress_TB=0/48, strong_vs_env p={p_se}), "
+        f"C010 Core12 3-arm ben={c010_calls} calls (M2=43/48 [7 leaks], env=47/48 [0 leaks], strong_env=45/48 [1 leak]), "
+        f"C011 Rem24={c011_calls} calls (tokens TB={c011_tb_tokens} vs env={c011_env_tokens}) -> Full Main36 (36 clusters): "
+        f"PTCR TB=0/144 ({main36_tb_blocks} blk/{main36_tb_blk_eps} eps) vs env=7/144 (k={k_m36_ptcr}, cluster p={p_m36_ptcr:.5f}), "
+        f"Reg27+Hom4 Strict_all TB={main36_tb_reg_hom}/124 vs env={main36_env_reg_hom}/124 (k={k_m36_reg}, cluster p={p_m36_reg:.6f}), "
+        f"RT5 TB={main36_tb_rt}/20 vs env={main36_env_rt}/20, "
         f"supplementary probes={sup_calls} calls"
     )
     print(

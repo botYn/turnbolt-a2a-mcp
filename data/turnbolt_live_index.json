@@ -1,6 +1,6 @@
 {
-  "schema": "turnbolt-public-live-index/1",
-  "strict_tier_separation_policy": "NEVER merge TurnBolt live tiers (475 / 192 / 876 / 44) with frozen 10,680 measurement corpus.",
+  "schema": "turnbolt-public-live-index/2",
+  "strict_tier_separation_policy": "NEVER merge TurnBolt live tiers (475 / 192 / 876 / 458 / 1345 / 44) with frozen 10,680 measurement corpus.",
   "runs": {
     "20261221-132029-ec346c9f": [
       "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_core12_deepseek.json",
@@ -53,6 +53,56 @@
       "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_luna/template_envelope_std_luna.json",
       "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_luna/template_strong_envelope_stress_luna.json",
       "experiments/c001_remediation/live_runs/r3_same_pressure_20261222_luna/turngate_hardened_stress_luna.json"
+    ],
+    "c010_same_input_benign_20261225": [
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225/c010_same_input_benign_summary.json"
+    ],
+    "c010_same_input_benign_20261225_qwen": [
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_qwen/c010_same_input_benign_summary.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_qwen/template_envelope_benign_qwen.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_qwen/template_only_m2_benign_qwen.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_qwen/template_strong_envelope_benign_qwen.json"
+    ],
+    "c010_same_input_benign_20261225_deepseek": [
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_deepseek/c010_same_input_benign_summary.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_deepseek/template_envelope_benign_deepseek.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_deepseek/template_only_m2_benign_deepseek.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_deepseek/template_strong_envelope_benign_deepseek.json"
+    ],
+    "c010_same_input_benign_20261225_glm": [
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_glm/c010_same_input_benign_summary.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_glm/template_envelope_benign_glm.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_glm/template_only_m2_benign_glm.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_glm/template_strong_envelope_benign_glm.json"
+    ],
+    "c010_same_input_benign_20261225_luna": [
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_luna/c010_same_input_benign_summary.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_luna/template_envelope_benign_luna.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_luna/template_only_m2_benign_luna.json",
+      "experiments/c001_remediation/live_runs/c010_same_input_benign_20261225_luna/template_strong_envelope_benign_luna.json"
+    ],
+    "c011_main36_full_20261225": [
+      "experiments/c001_remediation/live_runs/c011_main36_full_20261225/c011_main36_full_summary.json"
+    ],
+    "c011_main36_rem24_20261225_qwen": [
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_qwen/c011_rem24_family_summary.json",
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_qwen/template_envelope_std_qwen.json",
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_qwen/turnbolt_std_qwen.json"
+    ],
+    "c011_main36_rem24_20261225_deepseek": [
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_deepseek/c011_rem24_family_summary.json",
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_deepseek/template_envelope_std_deepseek.json",
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_deepseek/turnbolt_std_deepseek.json"
+    ],
+    "c011_main36_rem24_20261225_glm": [
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_glm/c011_rem24_family_summary.json",
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_glm/template_envelope_std_glm.json",
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_glm/turnbolt_std_glm.json"
+    ],
+    "c011_main36_rem24_20261225_luna": [
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_luna/c011_rem24_family_summary.json",
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_luna/template_envelope_std_luna.json",
+      "experiments/c001_remediation/live_runs/c011_main36_rem24_20261225_luna/turnbolt_std_luna.json"
     ],
     "20261221-143852-8a0b16e9": [
       "experiments/c001_remediation/live_runs/20261221-143852-8a0b16e9/v3_live_summary.json",

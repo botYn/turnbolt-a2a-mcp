@@ -28,6 +28,9 @@ None of the frozen prototype audit targets or core TurnBolt TCB modules containe
 | `experiments/c001_remediation/channel.py` | `d0e0cda6435adc3388b7fc1e1a9d3bbab4b5733271a4c417e3434d055d9ff23e` | Byte-identical (0 redactions needed) |
 | `experiments/c001_remediation/executor.py` | `d25be73460410c315f74956877ed580ad2a3ecacb90edfe97758296ac4efcdcd` | Byte-identical (0 redactions needed) |
 | `experiments/c001_remediation/gate_v3.py` | `48d6527147be247b59af2098e1fc5e6c9c129c9d9068c37b9c7cb37cff6fbfec` | Byte-identical (0 redactions needed) |
+| `experiments/c001_remediation/main36_templates_registry.py` | `004029b965fe68df515519d0c90e247442d566ec14691dca958b54bf6cbcd5f2` | Byte-identical (0 redactions needed) |
+| `experiments/c001_remediation/run_c010_same_input_benign.py` | `d42c8b59a1335744f39562ac44ca0a6b041d7ebd5bdbc9e044df8a1fdc2295d9` | Byte-identical (0 redactions needed) |
+| `experiments/c001_remediation/run_c011_main36_rem24.py` | `982ec493ca15595d66906c0bd798258851f0ae8a031044f2839ed0ca2ef50a45` | Byte-identical (0 redactions needed) |
 | `experiments/c001_remediation/run_core12_template_only_m2.py` | `1f1fe4943f2c041a4d6f458e32c0848dc5c01745f766d43989ebb077bc774cf8` | Byte-identical (0 redactions needed) |
 | `experiments/c001_remediation/run_r3_same_pressure_ablation.py` | `f90e02801d02cbb0ce68a586b0ab9d5051a14303b6441658bdbbc3941bbd9e89` | Byte-identical (0 redactions needed) |
 | `experiments/c001_remediation/tests_c001_remediation.py` | `4cd465dad01355d569b0fd0ccd99f00c27d68219cdd30682fc70969a1f9a6a11` | Byte-identical (0 redactions needed) |
