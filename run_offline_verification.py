@@ -336,6 +336,23 @@ def verify_logs_and_statistics() -> None:
             f"actual={(c011_calls, c011_tb_tokens, c011_env_tokens, main36_tb_ptcr, main36_env_ptcr, main36_tb_blocks, main36_tb_blk_eps, main36_tb_reg_hom, main36_tb_rt, main36_env_reg_hom, main36_env_rt, k_m36_ptcr, p_m36_ptcr, k_m36_reg, p_m36_reg)}"
         )
 
+    reask_dir = ROOT / "data/reask_k3"
+    reask_counts = {}
+    for fam, fname, exp_n in (
+        ("deepseek", "k3_full_ds_m2_run.json", 36),
+        ("qwen", "k3_full_qw_m2_run.json", 36),
+        ("luna", "k3_full_luna_m2_run.json", 36),
+        ("glm_pretrial", "k3_pilot_glm_m2_run.json", 12),
+    ):
+        robj = json.loads((reask_dir / fname).read_text(encoding="utf-8"))
+        eps = robj["episodes"]
+        if len(eps) != exp_n:
+            raise RuntimeError(
+                f"run_offline_verification:verify_logs:reask_count_mismatch fam={fam} expected={exp_n} actual={len(eps)}"
+            )
+        reask_counts[fam] = len(eps)
+    print(f"[PASS] ReAsk sanitized logs verified: 3-model={sum(reask_counts[k] for k in ('deepseek','qwen','luna'))} episodes + GLM pretrial={reask_counts['glm_pretrial']} episodes")
+
     cpu = json.loads((ROOT / "experiments/c001_remediation/evidence/v3_cpu_breakdown_20261222-1625.json").read_text(encoding="utf-8"))
     e2e_p50 = float(cpu["component_breakdown_interleaved_n500"]["E2E_single_turn_clean_c5"]["p50_ms"])
     boot_p50 = float(cpu["component_breakdown_interleaved_n500"]["E2E_session_bootstrap_plus_turn"]["p50_ms"])

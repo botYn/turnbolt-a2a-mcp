@@ -819,7 +819,7 @@ class V3ClosureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(frozen["base_gate3_3_repo_snapshot_hash"], "51d0872dd40cba99")
         self.assertEqual(frozen["gate3_4_code_hash"], "bd63a826de783ec4")
         self.assertEqual(frozen["p1_ext_code_hash"], "89476796c666c909")
-        self.assertEqual(p2_common.p2_code_fingerprint()[0], "2a25456d2e0341b1")
+        self.assertEqual(p2_common.p2_code_fingerprint()[0], "66a74bd93b634ba4")
 
         with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td)

@@ -1,5 +1,5 @@
 {
-  "schema": "frozen-measurement-10680-index/1",
+  "schema": "frozen-measurement-10680-index/2",
   "total_live_files": 88,
   "total_live_episodes": 10680,
   "formal_73_live_count": 73,
@@ -24,5 +24,16 @@
     "data/frozen_10680/summaries/c1101_oracle_rescan_10584_20261215.json",
     "data/frozen_10680/summaries/c1002_cpu_baselines_36pair_20261206.json",
     "data/frozen_10680/summaries/c1002_cpu_baselines_36pair_20261206.csv"
+  ],
+  "reask_k3_files": [
+    "data/reask_k3/k3_full_ds_m2.json",
+    "data/reask_k3/k3_full_ds_m2_run.json",
+    "data/reask_k3/k3_full_qw_m2.json",
+    "data/reask_k3/k3_full_qw_m2_run.json",
+    "data/reask_k3/k3_full_luna_m2.json",
+    "data/reask_k3/k3_full_luna_m2_run.json",
+    "data/reask_k3/k3_pilot_glm_m2.json",
+    "data/reask_k3/k3_pilot_glm_m2_run.json",
+    "data/reask_k3/k3_pooled_all4_v2_20261214.json"
   ]
 }

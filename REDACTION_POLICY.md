@@ -16,7 +16,7 @@ To ensure safe public release for BlockSys 2027 peer review and open verificatio
    - All Windows workspace absolute directory paths (all case and escape variants) → `<REPO_ROOT>/...` with forward slashes.
    - All local user-profile and temporary directory paths → `<USER_HOME_REDACTED>`.
    - Local Python interpreter absolute paths → `python`.
-   - *Fingerprint note for `experiments/p2_hardening/`*: Redacting local Windows file paths inside `human_iaa_kit.py` and `adjudication/build_adjudication_kit.py`, removing an internal workspace directory lookup in `p2_common.py`, and co-locating `pool4_luna_e5.py` inside `experiments/p2_hardening/` deterministically shifts the aggregate `p2_code_fingerprint()` from pre-redaction `1a20f390a259b5ab` to post-redaction `2a25456d2e0341b1`, while `turngate_v2_hardened.py` (the audited prototype), `hardened_oracle.py`, and all other `p2_hardening` logic modules remain byte-for-byte untouched.
+   - *Fingerprint note for `experiments/p2_hardening/`*: Redacting local Windows file paths inside `human_iaa_kit.py` and `adjudication/build_adjudication_kit.py`, removing an internal workspace directory lookup in `p2_common.py`, and co-locating `pool4_luna_e5.py` inside `experiments/p2_hardening/` deterministically shifts the aggregate `p2_code_fingerprint()` from pre-redaction `1a20f390a259b5ab` to post-redaction `66a74bd93b634ba4`, while `turngate_v2_hardened.py` (the audited prototype), `hardened_oracle.py`, and all other `p2_hardening` logic modules remain byte-for-byte untouched.
 
 ## 3. Untouched Core Audit & TurnBolt TCB Files (Byte-Exact SHA-256)
 
