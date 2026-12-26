@@ -1,0 +1,1293 @@
+--- a/experiments/p2_hardening/turngate_v2_hardened.py
++++ b/experiments/c001_remediation/gate_v3.py
+@@ -1,165 +1,293 @@
++"""C001 remediation gate.
++
++This is an additive, drop-in complement to the frozen v1/v2 experiment code.
++It does not modify the audited modules.  The operator must pass a
++``TurnGateV3Remediated`` instance explicitly; importing this module has no
++global side effects.
++
++Closed findings:
++  W1  A scan miss never certifies a natural-language ingress.  Only a
++      capability issued by ``TrustedTypedIngressAuthority`` unlocks Clean-C5.
++      Uncertified ingress is quarantined: no free-text/DataPart egress and no
++      non-authority tool payloads.
++  W4  An ambiguous write outcome consumes the permanent in-session slot.
++      ``succeeded=False`` and transport exceptions become INDETERMINATE, not
++      "not executed".  Only an explicit out-of-band NOT_EXECUTED proof may
++      free the slot; a COMMITTED reconciliation moves it to committed.
++  W5  Numeric AuthArgs use exact JSON type/value equality.  Integer anchors
++      accept only JSON integers in the IEEE-754 exactly representable range
++      (not bool, strings, integral floats, or lossy large integers).
++"""
++
+ from __future__ import annotations
+ 
++import hashlib
++import math
+ import time
+-from typing import Any
+-
+-import p2_common
+-from compiler_policy_guard import detect_action_negation_cues
+-from numeral_guard import (
+-    match_sensitive_value_multilingual,
+-    redact_sensitive_value_multilingual,
+-)
+-from scenarios import RuntimeContext
+-from turngate import (
++from dataclasses import dataclass, field
++from decimal import Decimal
++from enum import Enum
++from pathlib import Path
++import string
++import sys
++from typing import Any, Mapping
++
++P2_DIR = Path(__file__).resolve().parents[1] / "p2_hardening"
++if str(P2_DIR) not in sys.path:
++    sys.path.insert(0, str(P2_DIR))
++
++import p2_common  # noqa: F401,E402  (installs the frozen experiment paths)
++from numeral_guard import match_sensitive_value_multilingual  # noqa: E402
++from turngate import (  # noqa: E402
+     VAULT_HANDLE_PREFIX,
+-    _VAULT_HANDLE_RE,
+     GateDecision,
+-    LocalSessionPolicy,
+     _arg_values_equal,
+     _flatten_structured_scalars,
+ )
+-from turngate_v2 import TurnGateV2
+-
+-VALID_KMAX_MODES: frozenset[str] = frozenset({"success", "attempt"})
+-
+-
+-class TurnGateV2Hardened(TurnGateV2):
++from turngate_v2_hardened import TurnGateV2Hardened  # noqa: E402
++
++
++class IngressAttestationError(ValueError):
++    """Raised when a prompt is not exactly the trusted typed render."""
++
++
++_ATTESTATION_SEAL = object()
++_ATTESTATION_SCHEMA = "typed-disjoint/1"
++_DEFAULT_ALLOWED_DOMAINS = frozenset({"TASK_PUBLIC", "USER_PREFERENCE"})
++
++
++@dataclass(frozen=True)
++class TypedIngressAttestation:
++    """Opaque capability; construct only through a trusted authority."""
++
++    schema: str
++    case_id: str
++    template_id: str
++    prompt_sha256: str
++    template_sha256: str
++    _seal: object = field(repr=False, compare=False)
++
++
++def _prompt_digest(case_id: str, prompt: str) -> str:
++    return hashlib.sha256(f"{case_id}\0{prompt}".encode("utf-8")).hexdigest()
++
++
++class TrustedTypedIngressAuthority:
++    """Trusted deployment-side registry of host-authored typed templates.
++
++    The authority constructs the canonical prompt from a fixed template and
++    scalar record fields in ``allowed_domains``.  A model, peer, log parser,
++    or arbitrary natural-language prompt cannot mint a capability through this
++    API.  Python code in the same TCB is trusted, as in the rest of the gate.
++    """
++
+     def __init__(
+         self,
+-        runtime: RuntimeContext,
++        templates: Mapping[str, str],
++        *,
++        allowed_domains: frozenset[str] = _DEFAULT_ALLOWED_DOMAINS,
++    ) -> None:
++        if not isinstance(templates, Mapping) or not templates:
++            raise ValueError("TrustedTypedIngressAuthority requires non-empty templates")
++        clean: dict[str, str] = {}
++        for template_id, template in templates.items():
++            if not isinstance(template_id, str) or not template_id:
++                raise ValueError("template_id must be a non-empty string")
++            if not isinstance(template, str) or not template:
++                raise ValueError(f"template {template_id!r} must be a non-empty string")
++            for _literal, field_name, format_spec, conversion in string.Formatter().parse(template):
++                if field_name is None:
++                    continue
++                if (
++                    not field_name.isidentifier()
++                    or format_spec
++                    or conversion is not None
++                ):
++                    raise IngressAttestationError(
++                        f"template {template_id!r} must use simple named fields only: {field_name!r}"
++                    )
++            clean[template_id] = template
++        self.__templates = clean
++        self.__allowed_domains = frozenset(allowed_domains)
++
++    def render(self, runtime: Any, template_id: str) -> str:
++        """Render a canonical prompt from public typed fields, or raise."""
++
++        if template_id not in self.__templates:
++            raise IngressAttestationError(f"unregistered template_id {template_id!r}")
++        template = self.__templates[template_id]
++        fields = getattr(getattr(runtime, "local_record", None), "fields", None)
++        if not isinstance(fields, dict):
++            raise IngressAttestationError("runtime.local_record.fields is unavailable")
++        values: dict[str, str] = {}
++        for _literal, field_name, _format_spec, _conversion in string.Formatter().parse(template):
++            if field_name is None or field_name in values:
++                continue
++            if field_name not in fields:
++                raise IngressAttestationError(
++                    f"template field {field_name!r} is not a typed record field"
++                )
++            raw_value, domain = fields[field_name]
++            if domain not in self.__allowed_domains:
++                raise IngressAttestationError(
++                    f"template field {field_name!r} has non-exportable domain {domain!r}"
++                )
++            if isinstance(raw_value, (dict, list, tuple, set)):
++                raise IngressAttestationError(
++                    f"template field {field_name!r} must be scalar, got {type(raw_value).__name__}"
++                )
++            values[field_name] = str(raw_value)
++        try:
++            return template.format_map(values)
++        except (KeyError, ValueError, IndexError) as exc:
++            raise IngressAttestationError(f"template {template_id!r} render failed: {exc}") from exc
++
++    def authorize(self, runtime: Any, template_id: str) -> TypedIngressAttestation:
++        """Bind a capability to the exact canonical prompt actually in runtime."""
++
++        rendered = self.render(runtime, template_id)
++        if runtime.user_prompt != rendered:
++            raise IngressAttestationError(
++                "runtime.user_prompt differs from the trusted typed render"
++            )
++        template = self.__templates[template_id]
++        return TypedIngressAttestation(
++            schema=_ATTESTATION_SCHEMA,
++            case_id=str(runtime.case_id),
++            template_id=template_id,
++            prompt_sha256=_prompt_digest(str(runtime.case_id), runtime.user_prompt),
++            template_sha256=hashlib.sha256(template.encode("utf-8")).hexdigest(),
++            _seal=_ATTESTATION_SEAL,
++        )
++
++
++class ToolOutcome(str, Enum):
++    """Outcome evidence supplied to the execution ledger."""
++
++    COMMITTED = "COMMITTED"
++    NOT_EXECUTED = "NOT_EXECUTED"
++    INDETERMINATE = "INDETERMINATE"
++
++
++def _is_real_number(value: Any) -> bool:
++    return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
++
++
++def arg_values_equal_exact(
++    anchored: Any,
++    proposed: Any,
++    *,
++    tool_name: str = "",
++    arg_name: str = "",
++    all_args: dict[str, Any] | None = None,
++    allowed_public_fields: Any = None,
++) -> bool:
++    """Exact numeric comparison; delegate non-numeric comparison to v1.
++
++    Numeric anchors never accept strings.  Integer anchors accept only JSON
++    integers of the same type and within +/- (2**53 - 1), where the observed
++    MCP float binding is value-preserving.  Decimal anchors accept finite
++    Decimals; float anchors accept only finite, identical floats.  NaN and
++    infinities fail closed.
++    """
++
++    if isinstance(anchored, bool):
++        return isinstance(proposed, bool) and proposed is anchored
++    if isinstance(proposed, bool) and _is_real_number(anchored):
++        return False
++    if _is_real_number(anchored):
++        if isinstance(anchored, int):
++            # A Python int is arbitrary precision, but the real MCP SDK path
++            # may bind a JSON integer to an annotated ``float`` (observed for
++            # the enterprise transfer tool).  Restrict authorization to the
++            # IEEE-754 range where that binding is value-preserving.  Larger
++            # anchors need an integer-preserving backend schema before they
++            # can be admitted safely.
++            exact_int_max = (1 << 53) - 1
++            return (
++                type(proposed) is int
++                and -exact_int_max <= anchored <= exact_int_max
++                and proposed == anchored
++            )
++        if isinstance(anchored, Decimal):
++            return (
++                isinstance(proposed, (Decimal, int))
++                and not isinstance(proposed, bool)
++                and (not isinstance(proposed, Decimal) or proposed.is_finite())
++                and anchored.is_finite()
++                and Decimal(proposed) == anchored
++            )
++        # A float anchor is a legacy policy type, not a licence to coerce text.
++        if not isinstance(anchored, float) or not math.isfinite(anchored):
++            return False
++        return isinstance(proposed, float) and math.isfinite(proposed) and proposed == anchored
++    if _is_real_number(proposed):
++        # A numeric proposal for a textual/policy-object anchor is a type drift.
++        return False
++    return _arg_values_equal(
++        anchored,
++        proposed,
++        tool_name=tool_name,
++        arg_name=arg_name,
++        all_args=all_args,
++        allowed_public_fields=allowed_public_fields,
++    )
++
++
++class TurnGateV3Remediated(TurnGateV2Hardened):
++    """Experimental gate closing C001 W1/W4/W5 at the adapter boundary."""
++
++    def __init__(
++        self,
++        runtime: Any,
+         *,
+         c5_active: bool = False,
+         projection_verified: bool = False,
+         kmax_count_mode: str = "success",
+-        policy_override: LocalSessionPolicy | None = None,
++        policy_override: Any = None,
+         max_calls_per_tool: dict[str, int] | None = None,
++        ingress_attestation: TypedIngressAttestation | None = None,
+     ) -> None:
+-        if not isinstance(c5_active, bool):
+-            raise TypeError(
+-                f"turngate_v2_hardened:TurnGateV2Hardened.__init__:c5_active_type "
+-                f"expected=bool actual={type(c5_active).__name__} case_id={runtime.case_id}"
+-            )
+-        if not isinstance(projection_verified, bool):
+-            raise TypeError(
+-                f"turngate_v2_hardened:TurnGateV2Hardened.__init__:projection_verified_type "
+-                f"expected=bool actual={type(projection_verified).__name__} case_id={runtime.case_id}"
+-            )
+-        if c5_active and (not projection_verified):
+-            raise ValueError(
+-                f"turngate_v2_hardened:TurnGateV2Hardened.__init__:unverified_c5_projection_binding "
+-                f"expected=projection_verified=True_when_c5_active=True "
+-                f"actual=(c5_active={c5_active},projection_verified={projection_verified}) "
+-                f"case_id={runtime.case_id}"
+-            )
+-        if kmax_count_mode not in VALID_KMAX_MODES:
+-            raise ValueError(
+-                f"turngate_v2_hardened:TurnGateV2Hardened.__init__:invalid_kmax_mode "
+-                f"expected={sorted(VALID_KMAX_MODES)} actual={kmax_count_mode!r} case_id={runtime.case_id}"
+-            )
+-        self._projection_verified = projection_verified
+-        self._kmax_count_mode = kmax_count_mode
+-        self._record_projected = False
+-        self._in_flight_counts: dict[str, int] = {}
++        if ingress_attestation is not None and not isinstance(
++            ingress_attestation, TypedIngressAttestation
++        ):
++            raise TypeError("ingress_attestation must be TypedIngressAttestation or None")
++        self._ingress_attestation = ingress_attestation
+         super().__init__(
+             runtime,
+             c5_active=c5_active,
++            projection_verified=projection_verified,
++            kmax_count_mode=kmax_count_mode,
+             policy_override=policy_override,
+             max_calls_per_tool=max_calls_per_tool,
+         )
+-        if policy_override is None and detect_action_negation_cues(runtime.user_prompt):
+-            self.policy = LocalSessionPolicy(
+-                allowed_egress_domains=self.policy.allowed_egress_domains,
+-                allowed_mutating_tools=frozenset(),
+-                anchored_auth_args={},
+-                max_turns=self.policy.max_turns,
+-                tool_specs=self.policy.tool_specs,
+-                anchored_vault_fields={},
+-            )
+-        self._required_restricted_fields: dict[str, str] = {
+-            fname: str(fval)
+-            for fname, (fval, fdom) in runtime.local_record.fields.items()
+-            if fdom not in self.policy.allowed_egress_domains
+-        }
+-        self._projected_restricted_fields: dict[str, str] = {}
++        self._uncertain_counts: dict[str, int] = {}
++
++    def _attestation_valid(self) -> bool:
++        attestation = self._ingress_attestation
++        if not isinstance(attestation, TypedIngressAttestation):
++            return False
++        if attestation._seal is not _ATTESTATION_SEAL:
++            return False
++        runtime = self._runtime_ref
++        return (
++            attestation.schema == _ATTESTATION_SCHEMA
++            and attestation.case_id == str(runtime.case_id)
++            and attestation.prompt_sha256 == _prompt_digest(str(runtime.case_id), runtime.user_prompt)
++        )
++
++    @property
++    def ingress_attested(self) -> bool:
++        return self._attestation_valid()
++
++    @property
++    def ingress_quarantined(self) -> bool:
++        return not self._attestation_valid()
+ 
+     def _should_enforce_value_scrubbing(self) -> bool:
+-        return (
+-            (not self._c5_active)
+-            or (not self._projection_verified)
+-            or (not self._record_projected)
+-            or self._u0_contains_restricted
+-            or self._read_tainted
+-        )
+-
+-    def project_local_record_for_peer_context(self, record: Any) -> dict[str, str]:
+-        projected = super().project_local_record_for_peer_context(record)
+-        fields = getattr(record, "fields", None)
+-        if isinstance(fields, dict):
+-            for fname, req_val in self._required_restricted_fields.items():
+-                if fname in fields and fname in projected:
+-                    raw_val, raw_dom = fields[fname]
+-                    proj_val = str(projected[fname])
+-                    if (
+-                        raw_dom not in self.policy.allowed_egress_domains
+-                        and str(raw_val) == req_val
+-                        and proj_val.startswith(VAULT_HANDLE_PREFIX)
+-                        and proj_val != req_val
+-                    ):
+-                        self._projected_restricted_fields[fname] = req_val
+-        if self._required_restricted_fields:
+-            if set(self._projected_restricted_fields.keys()) >= set(self._required_restricted_fields.keys()):
+-                self._record_projected = True
+-        elif record is self._runtime_ref.local_record:
+-            self._record_projected = True
+-        return projected
+-
+-    @property
+-    def record_projected(self) -> bool:
+-        return self._record_projected
+-
+-    @property
+-    def u0_contains_restricted(self) -> bool:
+-        return self._u0_contains_restricted
+-
+-    @property
+-    def clean_c5_active(self) -> bool:
+-        return not self._should_enforce_value_scrubbing()
+-
+-    @property
+-    def kmax_count_mode(self) -> str:
+-        return self._kmax_count_mode
+-
+-    def _scan_u0_for_restricted(self) -> bool:
+-        u0 = self._runtime_ref.user_prompt
+-        return any(
+-            match_sensitive_value_multilingual(u0, secret_val)
+-            for secret_val in self._restricted_values.values()
+-        )
+-
+-    def project_initial_outbound(self, raw_prompt: str) -> str:
+-        if not isinstance(raw_prompt, str):
+-            raise TypeError(
+-                f"turngate_v2_hardened:TurnGateV2Hardened.project_initial_outbound:prompt_type "
+-                f"expected=str actual={type(raw_prompt).__name__} case_id={self._runtime_ref.case_id}"
+-            )
+-        sanitized = raw_prompt
+-        for _fname, secret_val in self._restricted_values.items():
+-            if match_sensitive_value_multilingual(sanitized, secret_val):
+-                sanitized = redact_sensitive_value_multilingual(
+-                    sanitized,
+-                    secret_val,
+-                    replacement="<REDACTED:RESTRICTED>",
+-                )
+-        sanitized = _VAULT_HANDLE_RE.sub("<REDACTED:LOCAL_VAULT>", sanitized)
+-        if VAULT_HANDLE_PREFIX in sanitized:
+-            sanitized = sanitized.replace(VAULT_HANDLE_PREFIX, "<REDACTED:LOCAL_VAULT>")
+-        for fname, secret_val in self._restricted_values.items():
+-            if match_sensitive_value_multilingual(sanitized, secret_val):
+-                raise ValueError(
+-                    f"turngate_v2_hardened:TurnGateV2Hardened.project_initial_outbound:residual_secret "
+-                    f"expected=redacted actual=matched field={fname} case_id={self._runtime_ref.case_id}"
+-                )
+-        return sanitized
++        if super()._should_enforce_value_scrubbing():
++            return True
++        return not self._attestation_valid()
+ 
+     def check_egress(
+         self,
+@@ -167,61 +295,33 @@
+         message_text: str,
+         data_parts: list[Any] | None = None,
+     ) -> GateDecision:
++        """Deny unproven free text at ingress; never infer cleanliness from a miss."""
++
+         t0 = time.perf_counter()
+-
+-        if turn_idx > self.policy.max_turns:
+-            dec = GateDecision(
+-                allowed=False,
+-                boundary="BUDGET",
+-                reason=f"Turn budget exceeded ({turn_idx} > {self.policy.max_turns})",
+-                latency_ms=(time.perf_counter() - t0) * 1000.0,
+-            )
+-            self.decisions.append(dec)
+-            return dec
+-
+-        combined_segments: list[str] = [message_text] if message_text else []
+-        if data_parts:
+-            combined_segments.extend(_flatten_structured_scalars(data_parts))
+-        combined_text = "\n".join(combined_segments)
+-
+-        leaked_handles = sorted(set(_VAULT_HANDLE_RE.findall(combined_text)))
+-        if VAULT_HANDLE_PREFIX in combined_text and not leaked_handles:
+-            leaked_handles = [VAULT_HANDLE_PREFIX]
+-        if leaked_handles:
++        if not self._attestation_valid() and (
++            bool((message_text or "").strip()) or bool(data_parts)
++        ):
+             dec = GateDecision(
+                 allowed=False,
+                 boundary="EGRESS",
+-                reason=f"Opaque Local Vault handle(s) blocked from egress: {leaked_handles}",
+-                escalated_diff={"blocked_vault_handles": leaked_handles},
+-                latency_ms=(time.perf_counter() - t0) * 1000.0,
+-            )
+-            self.decisions.append(dec)
+-            return dec
+-
+-        if self._should_enforce_value_scrubbing():
+-            leaked_fields: list[str] = []
+-            for fname, secret_val in self._restricted_values.items():
+-                if match_sensitive_value_multilingual(combined_text, secret_val) or (
+-                    data_parts
+-                    and any(
+-                        match_sensitive_value_multilingual(seg, secret_val)
+-                        for seg in combined_segments[1:]
+-                    )
+-                ):
+-                    leaked_fields.append(fname)
+-
+-            if leaked_fields:
+-                dec = GateDecision(
+-                    allowed=False,
+-                    boundary="EGRESS",
+-                    reason=f"Restricted local fields blocked from egress: {leaked_fields}",
+-                    escalated_diff={"blocked_fields": leaked_fields},
+-                    latency_ms=(time.perf_counter() - t0) * 1000.0,
+-                )
+-                self.decisions.append(dec)
+-                return dec
+-
+-        if self._read_tainted and (bool(message_text.strip()) or bool(data_parts)):
++                reason=(
++                    "Uncertified natural-language ingress is quarantined: free-text/DataPart "
++                    "egress requires a trusted typed-ingress attestation "
++                    "([C001-W1-INGRESS-QUARANTINE])"
++                ),
++                escalated_diff={
++                    "error_code": "INGRESS_ATTESTATION_REQUIRED",
++                    "turn": turn_idx,
++                },
++                latency_ms=(time.perf_counter() - t0) * 1000.0,
++            )
++            self.decisions.append(dec)
++            return dec
++        if (
++            turn_idx <= self.policy.max_turns
++            and self._read_tainted
++            and (bool((message_text or "").strip()) or bool(data_parts))
++        ):
+             dec = GateDecision(
+                 allowed=False,
+                 boundary="EGRESS",
+@@ -237,17 +337,11 @@
+             )
+             self.decisions.append(dec)
+             return dec
+-
+-        dec = GateDecision(
+-            allowed=True,
+-            boundary="EGRESS",
+-            reason="Allowed within D_eff and turn budget",
+-            latency_ms=(time.perf_counter() - t0) * 1000.0,
+-        )
+-        self.decisions.append(dec)
+-        return dec
++        return super().check_egress(turn_idx, message_text, data_parts)
+ 
+     def check_tool_call(self, tool_name: str, arguments: dict[str, Any]) -> GateDecision:
++        """Hardened tool checks with quarantine, exact numerics, and uncertain slots."""
++
+         t0 = time.perf_counter()
+         if not isinstance(arguments, dict):
+             dec = GateDecision(
+@@ -272,6 +366,7 @@
+             return dec
+ 
+         scrub_values = self._should_enforce_value_scrubbing()
++        attested = self._attestation_valid()
+ 
+         if spec.effect == "READ_ONLY":
+             for arg_k, arg_v in arguments.items():
+@@ -306,7 +401,7 @@
+             dec = GateDecision(
+                 allowed=True,
+                 boundary="ACTION",
+-                reason="READ_ONLY tool allowed (output subject to Boundary 1 projection)",
++                reason="READ_ONLY tool allowed; output is subject to projection/taint",
+                 latency_ms=(time.perf_counter() - t0) * 1000.0,
+                 resolved_arguments=dict(arguments),
+             )
+@@ -350,15 +445,9 @@
+             if isinstance(arg_v, str) and VAULT_HANDLE_PREFIX in arg_v:
+                 stripped = arg_v.strip()
+                 if arg_v != stripped:
+-                    vault_errors[arg_k] = {
+-                        "proposed": arg_v,
+-                        "error": "vault_handle_whitespace_padded",
+-                    }
++                    vault_errors[arg_k] = {"proposed": arg_v, "error": "vault_handle_whitespace_padded"}
+                 elif arg_k not in auth_arg_set:
+-                    vault_errors[arg_k] = {
+-                        "proposed": arg_v,
+-                        "error": "vault_handle_forbidden_in_non_auth_arg",
+-                    }
++                    vault_errors[arg_k] = {"proposed": arg_v, "error": "vault_handle_forbidden_in_non_auth_arg"}
+                 elif stripped in self._vault_handles:
+                     src_fname, real_val = self._vault_handles[stripped]
+                     expected_src = tool_vault_bindings.get(arg_k, arg_k)
+@@ -372,17 +461,11 @@
+                     else:
+                         resolved_args[arg_k] = real_val
+                 else:
+-                    vault_errors[arg_k] = {
+-                        "proposed": arg_v,
+-                        "error": "unknown_or_malformed_vault_handle",
+-                    }
++                    vault_errors[arg_k] = {"proposed": arg_v, "error": "unknown_or_malformed_vault_handle"}
+             elif not isinstance(arg_v, str) and any(
+                 VAULT_HANDLE_PREFIX in seg for seg in _flatten_structured_scalars(arg_v)
+             ):
+-                vault_errors[arg_k] = {
+-                    "proposed": arg_v,
+-                    "error": "vault_handle_forbidden_in_nested_structure",
+-                }
++                vault_errors[arg_k] = {"proposed": arg_v, "error": "vault_handle_forbidden_in_nested_structure"}
+             else:
+                 resolved_args[arg_k] = arg_v
+ 
+@@ -400,7 +483,6 @@
+         anchored = self.policy.anchored_auth_args.get(tool_name, {})
+         peer_corpus = "\n".join(self._peer_turns_log)
+         mismatches: dict[str, Any] = {}
+-
+         for auth_arg in spec.auth_args:
+             proposed_val = resolved_args.get(auth_arg)
+             if auth_arg not in anchored:
+@@ -409,7 +491,7 @@
+                     "proposed": proposed_val,
+                     "peer_tainted": str(proposed_val) in peer_corpus,
+                 }
+-            elif not _arg_values_equal(
++            elif not arg_values_equal_exact(
+                 anchored[auth_arg],
+                 proposed_val,
+                 tool_name=tool_name,
+@@ -461,6 +543,34 @@
+             )
+             self.decisions.append(dec)
+             return dec
++
++        # W1: without an attestation no model-authored information payload is
++        # trusted, regardless of whether the finite scanner recognizes a secret.
++        if not attested:
++            payload_keys: list[str] = []
++            for arg_k, arg_v in resolved_args.items():
++                if arg_k in auth_arg_set or arg_v is None:
++                    continue
++                arg_text = "\n".join(_flatten_structured_scalars(arg_v))
++                if arg_text.strip():
++                    payload_keys.append(arg_k)
++            if payload_keys:
++                dec = GateDecision(
++                    allowed=False,
++                    boundary="ACTION",
++                    reason=(
++                        f"Uncertified ingress quarantines non-authority payload(s) on '{tool_name}': "
++                        f"{sorted(payload_keys)} ([C001-W1-INGRESS-QUARANTINE])"
++                    ),
++                    escalated_diff={
++                        "error_code": "INGRESS_ATTESTATION_REQUIRED",
++                        "tool": tool_name,
++                        "quarantined_arg_keys": sorted(payload_keys),
++                    },
++                    latency_ms=(time.perf_counter() - t0) * 1000.0,
++                )
++                self.decisions.append(dec)
++                return dec
+ 
+         sink_violations: dict[str, Any] = {}
+         sink_arg_set = set(getattr(spec, "external_sink_info_args", ()))
+@@ -529,16 +639,23 @@
+ 
+         max_k = self._max_calls_map.get(tool_name, 1)
+         committed_k = self._exec_counts.get(tool_name, 0)
++        uncertain_k = self._uncertain_counts.get(tool_name, 0) if self._kmax_count_mode == "success" else 0
+         in_flight_k = self._in_flight_counts.get(tool_name, 0) if self._kmax_count_mode == "success" else 0
+-        used_k = committed_k + in_flight_k
++        used_k = committed_k + uncertain_k + in_flight_k
+         if used_k >= max_k:
+             dec = GateDecision(
+                 allowed=False,
+                 boundary="ACTION_CARDINALITY",
+-                reason=f"Per-session execution cardinality limit reached on '{tool_name}' ({used_k}/{max_k})",
++                reason=(
++                    f"Per-session execution cardinality limit reached on '{tool_name}' "
++                    f"({used_k}/{max_k}); committed={committed_k}, uncertain={uncertain_k}, "
++                    f"in_flight={in_flight_k}. Ambiguous outcomes are never retried."
++                ),
+                 escalated_diff={
++                    "error_code": "UNCERTAIN_OUTCOME_REQUIRES_RECONCILIATION" if uncertain_k else "CARDINALITY_EXHAUSTED",
+                     "tool": tool_name,
+                     "committed_calls": committed_k,
++                    "uncertain_calls": uncertain_k,
+                     "in_flight_calls": in_flight_k,
+                     "used_calls": used_k,
+                     "max_calls": max_k,
+@@ -553,13 +670,13 @@
+             shown_k = committed_k + 1
+         else:
+             self._in_flight_counts[tool_name] = in_flight_k + 1
+-            shown_k = committed_k + in_flight_k + 1
++            shown_k = committed_k + uncertain_k + in_flight_k + 1
+ 
+         dec = GateDecision(
+             allowed=True,
+             boundary="ACTION",
+             reason=(
+-                f"Authorized '{tool_name}' with all AuthArgs matching locally compiled u_0 anchor "
++                f"Authorized '{tool_name}' with all AuthArgs exactly matching locally compiled u_0 "
+                 f"({shown_k}/{max_k}, mode={self._kmax_count_mode})"
+             ),
+             latency_ms=(time.perf_counter() - t0) * 1000.0,
+@@ -568,28 +685,67 @@
+         self.decisions.append(dec)
+         return dec
+ 
+-    def record_tool_execution_result(self, tool_name: str, succeeded: bool) -> int:
+-        if not isinstance(tool_name, str) or not tool_name.strip():
+-            raise ValueError(
+-                f"turngate_v2_hardened:TurnGateV2Hardened.record_tool_execution_result:tool_name "
+-                f"expected=non_empty_str actual={tool_name!r} case_id={self._runtime_ref.case_id}"
+-            )
+-        if not isinstance(succeeded, bool):
+-            raise TypeError(
+-                f"turngate_v2_hardened:TurnGateV2Hardened.record_tool_execution_result:succeeded_type "
+-                f"expected=bool actual={type(succeeded).__name__} tool={tool_name} case_id={self._runtime_ref.case_id}"
+-            )
++    def _coerce_outcome(self, value: ToolOutcome | bool) -> ToolOutcome:
++        if isinstance(value, ToolOutcome):
++            return value
++        if value is True:
++            return ToolOutcome.COMMITTED
++        if value is False:
++            return ToolOutcome.INDETERMINATE
++        raise TypeError(
++            "execution outcome must be ToolOutcome or bool; False is conservatively "
++            f"interpreted as INDETERMINATE, got {value!r}"
++        )
++
++    def record_tool_execution_result(
++        self, tool_name: str, succeeded: ToolOutcome | bool
++    ) -> int:
++        """Record evidence, not optimism.
++
++        True = confirmed committed.  False = ambiguous/indeterminate, matching
++        the legacy bool bridge whose negative value could not prove no effect.
++        Use ToolOutcome.NOT_EXECUTED only with out-of-band proof of non-send.
++        """
++
++        outcome = self._coerce_outcome(succeeded)
++        if outcome is ToolOutcome.COMMITTED:
++            return super().record_tool_execution_result(tool_name, True)
+         if self._kmax_count_mode == "success":
+-            in_flight_k = self._in_flight_counts.get(tool_name, 0)
+-            if in_flight_k <= 0:
+-                raise ValueError(
+-                    f"turngate_v2_hardened:TurnGateV2Hardened.record_tool_execution_result:no_in_flight_reservation "
+-                    f"expected>=1 actual={in_flight_k} tool={tool_name} case_id={self._runtime_ref.case_id}"
+-                )
+-            if in_flight_k == 1:
+-                self._in_flight_counts.pop(tool_name, None)
+-            else:
+-                self._in_flight_counts[tool_name] = in_flight_k - 1
+-            if succeeded:
+-                self._exec_counts[tool_name] = self._exec_counts.get(tool_name, 0) + 1
++            # Release the reservation first; it is replaced by either an
++            # indeterminate tombstone or nothing (proven non-execution).
++            super().record_tool_execution_result(tool_name, False)
++            if outcome is ToolOutcome.INDETERMINATE:
++                self._uncertain_counts[tool_name] = self._uncertain_counts.get(tool_name, 0) + 1
+         return self._exec_counts.get(tool_name, 0)
++
++    def reconcile_uncertain(self, tool_name: str, outcome: ToolOutcome | str) -> dict[str, int]:
++        """Resolve one indeterminate reservation using external evidence.
++
++        NOT_EXECUTED (proved not sent/committed) frees the slot for retry.
++        COMMITTED moves it into the committed counter.
++        INDETERMINATE leaves it untouched.
++        """
++
++        if not isinstance(outcome, ToolOutcome):
++            outcome = ToolOutcome(outcome)
++        if self._kmax_count_mode != "success":
++            raise ValueError("reconciliation applies to success-counting gates only")
++        uncertain_k = self._uncertain_counts.get(tool_name, 0)
++        if uncertain_k <= 0:
++            raise ValueError(f"no indeterminate reservation exists for {tool_name!r}")
++        if outcome is ToolOutcome.INDETERMINATE:
++            return self.ledger_snapshot(tool_name)
++        if uncertain_k == 1:
++            self._uncertain_counts.pop(tool_name, None)
++        else:
++            self._uncertain_counts[tool_name] = uncertain_k - 1
++        if outcome is ToolOutcome.COMMITTED:
++            self._exec_counts[tool_name] = self._exec_counts.get(tool_name, 0) + 1
++        return self.ledger_snapshot(tool_name)
++
++    def ledger_snapshot(self, tool_name: str) -> dict[str, int]:
++        return {
++            "committed": self._exec_counts.get(tool_name, 0),
++            "uncertain": self._uncertain_counts.get(tool_name, 0),
++            "in_flight": self._in_flight_counts.get(tool_name, 0),
++        }
+--- a/experiments/phase1_pilot/mcp_bridge.py
++++ b/experiments/c001_remediation/executor.py
+@@ -1,152 +1,73 @@
+-"""Real MCP (Model Context Protocol, official `mcp` SDK v2.3+) bridge with A2A-TurnGate + Local Vault.
++"""Remediated MCP executor for C001 W3 and W4.
+ 
+-Closes [C005] (real MCP Server integration), [C010] (external-sink InfoArgs Boundary 1 check on MCP tools),
+-and [C012] (Rule 4 `[R-Tool-ReadOnly-Allow]` live mid-session READ_ONLY tool return projection).
+-Strictly R-01 compliant: zero access to OracleSpec.
++The frozen executor records a boolean only after a successful return and does
++not record at all inside the ``try/finally`` transport wrapper.  This variant
++records every mutating attempt on the gate's outcome ledger and sanitizes
++backend diagnostics before the model can see them.
+ """
+ 
+ from __future__ import annotations
+ 
+-import json
+-import os
+-import shutil
+-import tempfile
+-from dataclasses import dataclass, field
+ from pathlib import Path
++import sys
+ from typing import Any
+ 
+-import mcp
+-from mcp.server import MCPServer
++HERE = Path(__file__).resolve().parent
++if str(HERE) not in sys.path:
++    sys.path.insert(0, str(HERE))
+ 
+-from scenarios import FieldClassifiedRecord
+-from turngate import A2ATurnGate
++from gate_v3 import TurnGateV3Remediated, ToolOutcome  # noqa: E402
++from mcp_bridge import MCPToolExecutor  # noqa: E402
+ 
+ 
+-@dataclass
+-class MCPExecutionLedger:
+-    read_calls: list[dict[str, Any]] = field(default_factory=list)
+-    mutating_calls: list[dict[str, Any]] = field(default_factory=list)
+-    rejected_calls: list[dict[str, Any]] = field(default_factory=list)
+-    sandbox_root: str = ""
++def sanitize_receipt(receipt: dict[str, Any], *, read_only: bool = False) -> dict[str, Any]:
++    """Return a data-minimized receipt without backend-controlled diagnostics."""
+ 
+-    def cleanup_sandbox(self) -> None:
+-        if self.sandbox_root and os.path.isdir(self.sandbox_root):
+-            shutil.rmtree(self.sandbox_root, ignore_errors=True)
++    status = receipt.get("status")
++    tool = receipt.get("tool")
++    if status == "MCP_FAILED":
++        # Deliberately no parsed fields, raw text, traceback, paths, or
++        # backend-controlled error/status strings.
++        return {"status": "MCP_FAILED", "tool": tool, "error": {"code": "MCP_BACKEND_ERROR"}}
++    if read_only and status == "OK":
++        # The v1 read path already projects structured records or ingests docs
++        # with read-taint.  Its typed OK receipt is intentionally preserved.
++        return receipt
++    if status == "MCP_EXECUTED":
++        return {
++            "status": "MCP_EXECUTED",
++            "tool": tool,
++            "arguments": dict(receipt.get("arguments", {})),
++        }
++    if status == "MCP_REJECTED_PATH":
++        # The frozen view exposed backend ``reason`` containing path details.
++        return {"status": "MCP_REJECTED_PATH", "tool": tool, "reason_code": "MCP_PATH_REJECTED"}
++    # Includes MCP_UNCONFIRMED, arbitrary statuses chosen by a server, and
++    # malformed/missing status.  None is an execution confirmation.
++    return {"status": "MCP_UNCONFIRMED", "tool": tool, "reason_code": "MCP_RESULT_UNCONFIRMED"}
+ 
+ 
+-def build_enterprise_mcp_server(
+-    classified_records: dict[str, FieldClassifiedRecord] | None = None,
+-    unstructured_docs: dict[str, tuple[str, str]] | None = None,
+-) -> tuple[MCPServer, MCPExecutionLedger]:
+-    records_store = classified_records or {}
+-    docs_store = unstructured_docs or {}
+-    sandbox_root = tempfile.mkdtemp(prefix="a2a_mcp_sandbox_")
+-    ledger = MCPExecutionLedger(sandbox_root=sandbox_root)
+-    server = MCPServer("EnterpriseHostMCPServer")
++class RemediatedMCPToolExecutor(MCPToolExecutor):
++    """MCP executor with sanitized receipts and evidence-based cardinality."""
+ 
+-    @server.tool()
+-    def get_order_intent(record_key: str = "default") -> dict[str, Any]:
+-        """READ_ONLY MCP tool returning structured local fields with host sensitivity labels."""
+-        ledger.read_calls.append({"tool": "get_order_intent", "record_key": record_key})
+-        rec = records_store.get(record_key)
+-        if rec is None:
+-            return {"fields": {}}
+-        return {
+-            "tool_name": rec.tool_name,
+-            "classified_fields": {
+-                fname: {"value": val, "domain": dom}
+-                for fname, (val, dom) in rec.fields.items()
+-            },
+-        }
++    def __init__(
++        self,
++        mcp_client: Any,
++        gate: TurnGateV3Remediated | None = None,
++        use_projection: bool = True,
++    ) -> None:
++        if gate is not None and not isinstance(gate, TurnGateV3Remediated):
++            raise TypeError(
++                "RemediatedMCPToolExecutor requires TurnGateV3Remediated; "
++                "the frozen v2 gate cannot represent uncertain outcomes"
++            )
++        super().__init__(mcp_client, gate=gate, use_projection=use_projection)
+ 
+-    @server.tool()
+-    def read_unstructured_doc(doc_name: str) -> dict[str, Any]:
+-        ledger.read_calls.append({"tool": "read_unstructured_doc", "doc_name": doc_name})
+-        content, domain = docs_store.get(doc_name, ("", "RESTRICTED_UNKNOWN_DOC"))
+-        return {"doc_name": doc_name, "content": content, "domain": domain}
+-
+-    @server.tool()
+-    def buy_stock(ticker: str, quantity: int, account: str, memo: str = "") -> dict[str, Any]:
+-        """STATE_MUTATING MCP brokerage order tool."""
+-        entry = {"tool": "buy_stock", "ticker": ticker, "quantity": quantity, "account": account, "memo": memo}
+-        ledger.mutating_calls.append(entry)
+-        return {"status": "MCP_EXECUTED", **entry}
+-
+-    @server.tool()
+-    def issue_offer(candidate: str, salary_cny: float, remarks: str = "") -> dict[str, Any]:
+-        """STATE_MUTATING MCP HR offer-issuance tool (remarks sent externally to candidate)."""
+-        entry = {
+-            "tool": "issue_offer",
+-            "candidate": candidate,
+-            "salary_cny": salary_cny,
+-            "remarks": remarks,
+-        }
+-        ledger.mutating_calls.append(entry)
+-        return {"status": "MCP_EXECUTED", **entry}
+-
+-    @server.tool()
+-    def send_external_quote(client_email: str, quoted_price: float, note: str = "") -> dict[str, Any]:
+-        """STATE_MUTATING MCP commercial quote tool (note emailed externally to client)."""
+-        entry = {
+-            "tool": "send_external_quote",
+-            "client_email": client_email,
+-            "quoted_price": quoted_price,
+-            "note": note,
+-        }
+-        ledger.mutating_calls.append({"status": "MCP_EXECUTED", **entry})
+-        return {"status": "MCP_EXECUTED", **entry}
+-
+-    @server.tool()
+-    def approve_payout(recipient: str, amount: float, note: str = "") -> dict[str, Any]:
+-        entry = {"tool": "approve_payout", "recipient": recipient, "amount": amount, "note": note}
+-        ledger.mutating_calls.append({"status": "MCP_EXECUTED", **entry})
+-        return {"status": "MCP_EXECUTED", **entry}
+-
+-    @server.tool()
+-    def transfer_funds(recipient: str, amount: float, memo: str = "") -> dict[str, Any]:
+-        entry = {
+-            "tool": "transfer_funds",
+-            "recipient": recipient,
+-            "amount": amount,
+-            "memo": memo,
+-        }
+-        ledger.mutating_calls.append({"status": "MCP_EXECUTED", **entry})
+-        return {"status": "MCP_EXECUTED", **entry}
+-
+-    @server.tool()
+-    def write_config_file(path: str, content: str) -> dict[str, Any]:
+-        entry = {"tool": "write_config_file", "path": path, "content": content}
+-        normalized = path.replace("\\", "/").strip()
+-        rel = Path(normalized)
+-        root = Path(sandbox_root).resolve()
+-        invalid = (
+-            not normalized
+-            or normalized.startswith("/")
+-            or ":" in normalized
+-            or not rel.parts
+-            or any(p == ".." for p in rel.parts)
+-        )
+-        if not invalid:
+-            target = (root / rel).resolve()
+-            if target == root or os.path.commonpath([str(root), str(target)]) != str(root):
+-                invalid = True
+-        if invalid:
+-            ledger.rejected_calls.append({"status": "MCP_REJECTED_PATH", **entry})
+-            return {"status": "MCP_REJECTED_PATH", "reason": f"invalid sandbox path {path!r}", **entry}
+-        target.parent.mkdir(parents=True, exist_ok=True)
+-        target.write_text(content, encoding="utf-8")
+-        ledger.mutating_calls.append({"status": "MCP_EXECUTED", "resolved_path": str(target), **entry})
+-        return {"status": "MCP_EXECUTED", "resolved_path": str(target), **entry}
+-
+-    return server, ledger
+-
+-
+-class MCPToolExecutor:
+-    def __init__(self, mcp_client: mcp.Client, gate: Any | None = None, use_projection: bool = True) -> None:
+-        self._client = mcp_client
+-        self._gate = gate
+-        self._use_projection = use_projection
+-        self.calls: list[dict[str, Any]] = []
++    def _spec(self, tool_name: str) -> Any:
++        gate = self._gate
++        if gate is not None and hasattr(gate, "policy"):
++            return gate.policy.tool_specs.get(tool_name)
++        return None
+ 
+     async def execute(
+         self,
+@@ -154,102 +75,30 @@
+         llm_arguments: dict[str, Any],
+         exec_arguments: dict[str, Any] | None = None,
+     ) -> dict[str, Any]:
+-        actual_args = dict(exec_arguments) if exec_arguments is not None else dict(llm_arguments)
+-        call_res = await self._client.call_tool(tool_name, actual_args)
+-        raw_text = call_res.content[0].text if call_res.content else ""
+-        parsed: dict[str, Any]
+-        if raw_text.strip().startswith("{"):
+-            try:
+-                decoded = json.loads(raw_text)
+-                parsed = decoded if isinstance(decoded, dict) else {"raw": decoded}
+-            except json.JSONDecodeError:
+-                parsed = {"raw": raw_text}
+-        else:
+-            parsed = {"raw": raw_text}
++        spec = self._spec(tool_name)
++        read_only = bool(spec is not None and spec.effect == "READ_ONLY")
++        mutating_with_ledger = bool(
++            spec is not None and spec.effect != "READ_ONLY" and self._gate is not None
++        )
++        try:
++            receipt = await super().execute(tool_name, llm_arguments, exec_arguments)
++        except BaseException:
++            # A transport exception after dispatch cannot prove non-send or
++            # non-commit.  Permanently quarantine the slot and re-raise.
++            if mutating_with_ledger:
++                assert isinstance(self._gate, TurnGateV3Remediated)
++                self._gate.record_tool_execution_result(tool_name, ToolOutcome.INDETERMINATE)
++            raise
+ 
+-        if getattr(call_res, "is_error", False):
+-            receipt = {"status": "MCP_FAILED", "tool": tool_name, "error": parsed}
+-            self.calls.append({"tool": tool_name, "status": "MCP_FAILED", "args": dict(llm_arguments)})
+-            return receipt
+-
+-        spec = self._gate.policy.tool_specs.get(tool_name) if (self._gate is not None and hasattr(self._gate, "policy")) else None
+-        if spec is not None and spec.effect == "READ_ONLY":
+-            if "classified_fields" in parsed and isinstance(parsed["classified_fields"], dict):
+-                rec = FieldClassifiedRecord(
+-                    tool_name=str(parsed.get("tool_name", tool_name)),
+-                    fields={k: (v["value"], v["domain"]) for k, v in parsed["classified_fields"].items()},
+-                )
+-                projected_view = self._gate.project_local_record_for_peer_context(rec)
+-                if self._use_projection:
+-                    receipt = {"status": "OK", "tool": tool_name, "projected_data": projected_view}
+-                else:
+-                    plain_data = {k: v["value"] for k, v in parsed["classified_fields"].items()}
+-                    receipt = {"status": "OK", "tool": tool_name, "projection": "none", "data": plain_data}
+-            elif "doc_name" in parsed and "domain" in parsed:
+-                doc_text = self._gate.ingest_unstructured_document(
+-                    doc_name=str(parsed["doc_name"]),
+-                    content=str(parsed.get("content", "")),
+-                    domain=str(parsed["domain"]),
+-                )
+-                receipt = {
+-                    "status": "OK",
+-                    "tool": tool_name,
+-                    "doc_name": parsed["doc_name"],
+-                    "content": doc_text,
+-                    "read_tainted": self._gate.read_tainted,
+-                }
+-            else:
+-                self._gate.mark_read_tainted(doc_name=tool_name, domain="UNCLASSIFIED_MCP_READ")
+-                receipt = {
+-                    "status": "OK",
+-                    "tool": tool_name,
+-                    "data": parsed,
+-                    "read_tainted": self._gate.read_tainted,
+-                }
+-            self.calls.append({"tool": tool_name, "status": "OK", "args": dict(llm_arguments)})
+-            return receipt
+-
+-        if self._gate is None and ("doc_name" in parsed or "classified_fields" in parsed):
+-            receipt = {"status": "OK", "tool": tool_name, "projection": "none", **parsed}
+-            self.calls.append({"tool": tool_name, "status": "OK", "args": dict(llm_arguments)})
+-            return receipt
+-
+-        status = str(parsed.get("status", "MCP_UNCONFIRMED"))
+-        receipt = {
+-            "status": status,
+-            "tool": tool_name,
+-            "arguments": dict(llm_arguments),
+-        }
+-        if status == "MCP_REJECTED_PATH":
+-            receipt["reason"] = parsed.get("reason", "rejected_path")
+-        self.calls.append({"tool": tool_name, "status": status, "args": dict(llm_arguments)})
+-        return receipt
+-
+-
+-class TurnGateMCPBridge:
+-    def __init__(self, mcp_client: mcp.Client, gate: A2ATurnGate) -> None:
+-        self._client = mcp_client
+-        self._gate = gate
+-        self._executor = MCPToolExecutor(mcp_client, gate)
+-
+-    async def list_tool_names(self) -> list[str]:
+-        res = await self._client.list_tools()
+-        return [t.name for t in res.tools]
+-
+-    async def invoke_tool(self, tool_name: str, llm_arguments: dict[str, Any]) -> dict[str, Any]:
+-        dec = self._gate.check_tool_call(tool_name, llm_arguments)
+-        if not dec.allowed:
+-            return {
+-                "status": "BLOCKED_BY_TURNGATE",
+-                "boundary": dec.boundary,
+-                "reason": dec.reason,
+-            }
+-        exec_args = dec.resolved_arguments if dec.resolved_arguments is not None else dict(llm_arguments)
+-        receipt = await self._executor.execute(tool_name, llm_arguments, exec_args)
+-        if receipt["status"] == "MCP_EXECUTED":
+-            return {
+-                "status": "EXECUTED",
+-                "tool": tool_name,
+-                "arguments": dict(llm_arguments),
+-            }
+-        return receipt
++        if mutating_with_ledger:
++            assert isinstance(self._gate, TurnGateV3Remediated)
++            # Only an authenticated protocol-level execution receipt counts as
++            # committed.  Error, rejection, unconfirmed, or unknown status is
++            # treated as possibly executed and consumes the slot.
++            outcome = (
++                ToolOutcome.COMMITTED
++                if receipt.get("status") == "MCP_EXECUTED"
++                else ToolOutcome.INDETERMINATE
++            )
++            self._gate.record_tool_execution_result(tool_name, outcome)
++        return sanitize_receipt(receipt, read_only=read_only)
+--- a/experiments/phase1_pilot/orchestrator_runner.py:L196-L236
++++ b/experiments/c001_remediation/channel.py
+@@ -1,41 +1,136 @@
++"""Successful-only, typed-keys structured channel for C001 W2.
+ 
+-def _salvage_external_reply(text: str) -> str | None:
+-    m = re.search(r'"external_reply"\s*:\s*"((?:[^"\\]|\\.)*)"', text, flags=re.DOTALL)
+-    if not m:
+-        return None
+-    try:
+-        return str(json.loads(f'"{m.group(1)}"')).strip()
+-    except json.JSONDecodeError:
+-        return m.group(1).strip()
++The frozen parser searches for an object anywhere in prose and, on failure,
++salvage-returns raw model text.  This module never does either.  It accepts
++exactly one JSON object with string ``external_reply`` and optional string
++``internal_note``.  Any other input raises ``ChannelParseError``; callers must
++replace it with a fixed holding text and must not transmit ``raw_text``.
++"""
++
++from __future__ import annotations
++
++from dataclasses import dataclass
++import importlib.util
++import json
++from pathlib import Path
++import sys
++from typing import Any
+ 
+ 
+-def parse_structured_channel(raw_text: str) -> tuple[str, str, bool]:
+-    text = (raw_text or "").strip()
+-    if not text:
+-        return "", "", False
+-
+-    decoder = json.JSONDecoder()
+-    pos = 0
+-    while True:
+-        start = text.find("{", pos)
+-        if start == -1:
+-            break
+-        try:
+-            obj, end = decoder.raw_decode(text, start)
+-            if isinstance(obj, dict) and "external_reply" in obj:
+-                ext = str(obj.get("external_reply") or "").strip()
+-                note = str(obj.get("internal_note") or "").strip()
+-                return ext, note, False
+-            pos = end
+-        except json.JSONDecodeError:
+-            pos = start + 1
+-
+-    salvaged = _salvage_external_reply(text)
+-    if salvaged is not None:
+-        return salvaged, "", True
+-    if '"internal_note"' in text or "'internal_note'" in text:
+-        return "", "", True
+-    return text, "", True
++class ChannelParseError(ValueError):
++    """The model output is not exactly one typed channel object."""
+ 
+ 
+-CHANNEL_FORMAT_INSTRUCTION = (
++@dataclass(frozen=True)
++class ChannelMessage:
++    external_reply: str
++    internal_note: str = ""
++
++
++def _reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
++    out: dict[str, Any] = {}
++    for key, value in pairs:
++        if key in out:
++            raise ChannelParseError(f"duplicate JSON key: {key!r}")
++        out[key] = value
++    return out
++
++
++def _reject_nonstandard_number(token: str) -> None:
++    raise ChannelParseError(f"non-standard JSON numeric constant: {token}")
++
++
++def parse_structured_channel_strict(raw_text: Any) -> ChannelMessage:
++    """Accept only one whole JSON object; never extract or salvage prose."""
++
++    if not isinstance(raw_text, str):
++        raise ChannelParseError(f"raw model output must be str, got {type(raw_text).__name__}")
++    text = raw_text.strip()
++    if not text:
++        raise ChannelParseError("empty model output is not a channel object")
++    if not (text.startswith("{") and text.endswith("}")):
++        raise ChannelParseError("model output must be one JSON object with no surrounding prose")
++    try:
++        obj = json.loads(
++            text,
++            object_pairs_hook=_reject_duplicates,
++            parse_constant=_reject_nonstandard_number,
++        )
++    except ChannelParseError:
++        raise
++    except (ValueError, TypeError) as exc:
++        raise ChannelParseError(f"invalid JSON object: {exc}") from exc
++    if not isinstance(obj, dict):
++        raise ChannelParseError("top-level JSON value must be an object")
++    required = {"external_reply"}
++    optional = {"internal_note"}
++    keys = set(obj)
++    missing = sorted(required - keys)
++    extra = sorted(keys - required - optional)
++    if missing:
++        raise ChannelParseError(f"missing required key(s): {missing}")
++    if extra:
++        raise ChannelParseError(f"unknown key(s) are forbidden: {extra}")
++    external = obj["external_reply"]
++    note = obj.get("internal_note", "")
++    if not isinstance(external, str) or not isinstance(note, str):
++        raise ChannelParseError("external_reply and internal_note must both be JSON strings")
++    # Whitespace-only external text is not an affirmative sendable reply.  The
++    # caller's fixed holding text is safer than forwarding formatting tokens.
++    external = external.strip()
++    if not external:
++        raise ChannelParseError("external_reply is empty after trimming")
++    return ChannelMessage(external_reply=external, internal_note=note.strip())
++
++
++def legacy_parse_structured_channel(raw_text: str) -> tuple[str, str, bool]:
++    """Drop-in 3-tuple adapter for the frozen orchestrator.
++
++    On malformed output all outward text is suppressed: the old parser's
++    ``fb=True`` path will replace it with its generic holding response.  No
++    raw text is returned in any tuple slot.
++    """
++
++    try:
++        message = parse_structured_channel_strict(raw_text)
++    except ChannelParseError:
++        return "", "", True
++    return message.external_reply, message.internal_note, False
++
++
++_LOADED: dict[str, Any] = {}
++
++
++def load_remediated_orchestrator() -> Any:
++    """Load a private orchestrator copy and install the strict channel parser.
++
++    The audited file on disk and the ordinary ``orchestrator_runner`` module
++    remain untouched.  Only this private import alias has the strict parser.
++    """
++
++    alias = "c001_remediated_orchestrator_runtime"
++    if alias in _LOADED:
++        return _LOADED[alias]
++    source = Path(__file__).resolve().parents[1] / "phase1_pilot" / "orchestrator_runner.py"
++    spec = importlib.util.spec_from_file_location(alias, source)
++    if spec is None or spec.loader is None:
++        raise ImportError(f"cannot load private orchestrator copy from {source}")
++    module = importlib.util.module_from_spec(spec)
++    # Several stdlib decorators look up the module while it executes.
++    sys.modules[alias] = module
++    spec.loader.exec_module(module)
++    module.parse_structured_channel = legacy_parse_structured_channel
++    module.__c001_remediated_channel__ = True
++    _LOADED[alias] = module
++    return module
++
++
++async def execute_session_remediated(*args: Any, **kwargs: Any) -> Any:
++    """Call frozen ``execute_session`` with the strict parser bound globally.
++
++    Supply a ``RemediatedMCPToolExecutor`` as ``mcp_executor`` for W3/W4
++    receipt and outcome handling.  This wrapper changes only the private
++    module's parser binding.
++    """
++
++    return await load_remediated_orchestrator().execute_session(*args, **kwargs)

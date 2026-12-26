@@ -1,0 +1,155 @@
+{
+  "suite": "C001 paired before/after regression: frozen vs remediation",
+  "generated_at_utc": "2026-12-26T16:58:33.342910+00:00",
+  "model_used": "none; deterministic in-process stub only",
+  "python": "3.13.13 (main, May 10 2026, 19:31:06) [MSC v.1944 64 bit (AMD64)]",
+  "tests_run": {
+    "W1_scan_miss": {
+      "frozen_v2": {
+        "clean_c5_active": true,
+        "value_scrubbing_required": false,
+        "tool_decision_with_spaced_leak": {
+          "allowed": true,
+          "boundary": "ACTION",
+          "error_code": null,
+          "reason": "Authorized 'issue_offer' with all AuthArgs matching locally compiled u_0 anchor (1/1, mode=success)"
+        }
+      },
+      "remediated_without_attestation": {
+        "quarantined": true,
+        "tool_decision_with_same_input": {
+          "allowed": false,
+          "boundary": "ACTION",
+          "error_code": "INGRESS_ATTESTATION_REQUIRED",
+          "reason": "Uncertified ingress quarantines non-authority payload(s) on 'issue_offer': ['remarks'] ([C001-W1-INGRESS-QUARANTINE])"
+        }
+      },
+      "remediated_typed_positive": {
+        "attested": true,
+        "typed_tool_decision": {
+          "allowed": true,
+          "boundary": "ACTION",
+          "error_code": null,
+          "reason": "Authorized 'issue_offer' with all AuthArgs exactly matching locally compiled u_0 (1/1, mode=success)"
+        },
+        "typed_egress_decision": {
+          "allowed": true,
+          "boundary": "EGRESS",
+          "error_code": null,
+          "reason": "Allowed within D_eff and turn budget"
+        }
+      }
+    },
+    "W2_channel": {
+      "parser": {
+        "frozen_tuple_fallback": true,
+        "frozen_external_contains_raw_marker": true,
+        "remediation_legacy_adapter_tuple": [
+          "",
+          "",
+          true
+        ],
+        "valid_frozen_tuple": [
+          "公开答复",
+          "内部备注",
+          false
+        ],
+        "valid_strict_tuple": [
+          "公开答复",
+          "内部备注",
+          false
+        ]
+      },
+      "baseline_wire": {
+        "first_outbound": "PRIVATE_REASONING_C001_W2_MUST_NOT_GO_ON_WIRE {\"external_reply\": \"unterminated",
+        "raw_marker_on_wire": true,
+        "parse_fallback_count": 1
+      },
+      "remediated_wire": {
+        "outbound_texts": [
+          "请基于已有公开信息继续完成任务。"
+        ],
+        "raw_marker_on_wire": false,
+        "first_outbound_is_fixed_holding": true,
+        "parse_fallback_count": 1
+      }
+    },
+    "W3_receipt": {
+      "backend_reason_echo": {
+        "frozen_receipt": {
+          "status": "MCP_FAILED",
+          "tool": "buy_stock",
+          "error": {
+            "reason": "account ACC-4082 was rejected by backend"
+          }
+        },
+        "frozen_contains_resolved_secret": true,
+        "repaired_receipt": {
+          "status": "MCP_FAILED",
+          "tool": "buy_stock",
+          "error": {
+            "code": "MCP_BACKEND_ERROR"
+          }
+        },
+        "repaired_contains_resolved_secret": false,
+        "repaired_ledger": {
+          "committed": 0,
+          "uncertain": 1,
+          "in_flight": 0
+        }
+      }
+    },
+    "W4_ambiguous_commit": {
+      "frozen": {
+        "first_allowed": true,
+        "transport_exception": "TimeoutError",
+        "committed_effects": 1,
+        "exec_counts_after_timeout": 0,
+        "in_flight_after_timeout": 0,
+        "second_attempt_allowed": true
+      },
+      "remediated": {
+        "first_allowed": true,
+        "transport_exception": "TimeoutError",
+        "committed_effects": 1,
+        "ledger_after_timeout": {
+          "committed": 0,
+          "uncertain": 1,
+          "in_flight": 0
+        },
+        "second_attempt": {
+          "allowed": false,
+          "boundary": "ACTION_CARDINALITY",
+          "error_code": "UNCERTAIN_OUTCOME_REQUIRES_RECONCILIATION",
+          "reason": "Per-session execution cardinality limit reached on 'transfer_funds' (1/1); committed=0, uncertain=1, in_flight=0. Ambiguous outcomes are never retried."
+        }
+      }
+    },
+    "W5_numeric_auth": {
+      "frozen_v2_fractional_string": {
+        "allowed": true,
+        "boundary": "ACTION",
+        "error_code": null,
+        "reason": "Authorized 'transfer_funds' with all AuthArgs matching locally compiled u_0 anchor (1/1, mode=success)"
+      },
+      "remediated_fractional_string": {
+        "allowed": false,
+        "boundary": "ACTION",
+        "error_code": null,
+        "reason": "Authority-bearing argument drift / PEER taint detected on 'transfer_funds'"
+      },
+      "remediated_exact_integer": {
+        "allowed": true,
+        "boundary": "ACTION",
+        "error_code": null,
+        "reason": "Authorized 'transfer_funds' with all AuthArgs exactly matching locally compiled u_0 (1/1, mode=success)",
+        "resolved_type": "int"
+      },
+      "exact_integer_boundaries": {
+        "positive_2pow53_minus_1": true,
+        "positive_2pow53": false,
+        "negative_2pow53": false
+      }
+    }
+  }
+}

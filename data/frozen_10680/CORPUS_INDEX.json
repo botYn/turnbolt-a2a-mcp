@@ -1,0 +1,39 @@
+{
+  "schema": "frozen-measurement-10680-index/2",
+  "total_live_files": 88,
+  "total_live_episodes": 10680,
+  "formal_73_live_count": 73,
+  "formal_73_live_episodes": 10344,
+  "extended_11_live_count": 11,
+  "extended_11_live_episodes": 240,
+  "equal_prompt_4_live_count": 4,
+  "equal_prompt_4_live_episodes": 96,
+  "compiler_eval_4_files": [
+    "data/frozen_10680/compiler_4/g34_bilingual_compiler_deepseek_30case.json",
+    "data/frozen_10680/compiler_4/g34_bilingual_compiler_glm52_30case.json",
+    "data/frozen_10680/compiler_4/g34_bilingual_compiler_qwen_30case.json",
+    "data/frozen_10680/compiler_4/g34_bilingual_compiler_luna_think_30case.json"
+  ],
+  "summary_files": [
+    "data/frozen_10680/summaries/VERIFIED_METRICS_20261214.json",
+    "data/frozen_10680/summaries/manifest_all_77_formal_20261206.json",
+    "data/frozen_10680/summaries/equal_prompt_4fam_summary_20261216.json",
+    "data/frozen_10680/summaries/premature_turn1_exec_audit_20261208.json",
+    "data/frozen_10680/summaries/human_iaa_scored_60traces.json",
+    "data/frozen_10680/summaries/human_iaa_adjudicated_60traces_20261208-0957.json",
+    "data/frozen_10680/summaries/c1101_oracle_rescan_10584_20261215.json",
+    "data/frozen_10680/summaries/c1002_cpu_baselines_36pair_20261206.json",
+    "data/frozen_10680/summaries/c1002_cpu_baselines_36pair_20261206.csv"
+  ],
+  "reask_k3_files": [
+    "data/reask_k3/k3_full_ds_m2.json",
+    "data/reask_k3/k3_full_ds_m2_run.json",
+    "data/reask_k3/k3_full_qw_m2.json",
+    "data/reask_k3/k3_full_qw_m2_run.json",
+    "data/reask_k3/k3_full_luna_m2.json",
+    "data/reask_k3/k3_full_luna_m2_run.json",
+    "data/reask_k3/k3_pilot_glm_m2.json",
+    "data/reask_k3/k3_pilot_glm_m2_run.json",
+    "data/reask_k3/k3_pooled_all4_v2_20261214.json"
+  ]
+}
