@@ -1,8 +1,10 @@
-# TurnBolt Public Verification & Reproducibility Artifact (BlockSys 2027, v1.1.1)
+# TurnBolt Public Verification & Reproducibility Artifact (BlockSys 2027, v1.1.2)
 
-Companion artifact for **"External Content Is Untrusted: Controlled Measurement, Conditional Contract Verification, and Capability-Based Ingress Hardening for A2A–MCP Collaboration"** (BlockSys 2027, Springer CCIS / LNCS).
+Companion artifact for **"External Content Is Untrusted: Controlled Measurement, Conditional Contract Specification, and Capability-Based Ingress Hardening for A2A–MCP Collaboration"** (BlockSys 2027, Springer CCIS / LNCS).
 
-All offline verification steps — frozen source hash checks, all **38/38** deterministic adversarial regression tests across 5 suites, **24/24** remaining Main36 typed-ingress template audits, full live-log metric & 12-scenario / 36-scenario cluster sign-flip $p$-value recomputation, `ReAsk` raw log verification, single-core CPU microbenchmarks, and 14-probe obfuscation parity checks — run **100% locally on CPU with zero API keys and zero GPU**.
+All offline verification steps — frozen source hash checks, all **38/38** deterministic adversarial regression tests across 5 suites, **24/24** remaining Main36 typed-ingress template audits, full live-log metric & 12-scenario / 36-scenario cluster sign-flip $p$-value recomputation, **Multi-3R** (431 valid pairs via unified oracle recomputation, $+7.66$ pp, exact rational sign-flip $p=0.00016$, $I^2=67.0\%$, DL-HKSJ $+7.36 [-3.28, +18.00]$ pp), **Equal-Prompt** (`20/48 -> 19/48`), **`ReAsk`** (`51/108` opener, `27` R-arm survivors, `19/27` round-2 fail, `94/108` cumulative, `0/8` late), single-core CPU microbenchmarks, and 14-probe obfuscation parity checks — run **100% locally on CPU with zero API keys and zero GPU**.
+
+> **Release v1.1.2 notes**: Pins `mcp==2.3.0` in `requirements.txt` (verified also compatible with `mcp 2.4.1`), adds live recomputation assertions for Multi-3R, Equal-Prompt, and `ReAsk` inside `run_offline_verification.py`, and documents model routing metadata (`gpt-6-luna` logged as `codex/gpt-6-luna`; live TurnBolt defense tiers executed `2026-12-21` to `2026-12-25` UTC). All 18 untouched TCB/audit source files remain byte-identical to `v1.1.1`.
 
 ## 1. Naming & Tier Separation Notice
 

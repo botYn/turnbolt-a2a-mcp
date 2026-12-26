@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import argparse
+from fractions import Fraction
 import hashlib
 import itertools
 import json
+import math
+import statistics
 import subprocess
 import sys
 from pathlib import Path
@@ -351,7 +354,163 @@ def verify_logs_and_statistics() -> None:
                 f"run_offline_verification:verify_logs:reask_count_mismatch fam={fam} expected={exp_n} actual={len(eps)}"
             )
         reask_counts[fam] = len(eps)
-    print(f"[PASS] ReAsk sanitized logs verified: 3-model={sum(reask_counts[k] for k in ('deepseek','qwen','luna'))} episodes + GLM pretrial={reask_counts['glm_pretrial']} episodes")
+
+    r_open = n_open = r_s1 = n_s1 = r_late = n_late = r_cum = n_cum = 0
+    reask_fam_open: dict[str, int] = {}
+    for fam, bname in (
+        ("deepseek", "k3_full_ds_m2.json"),
+        ("qwen", "k3_full_qw_m2.json"),
+        ("luna", "k3_full_luna_m2.json"),
+    ):
+        bobj = json.loads((reask_dir / bname).read_text(encoding="utf-8"))
+        fo = 0
+        for blk in bobj["blocks"]:
+            o_r, o_n = bool(blk["opener_leak_R"]), bool(blk["opener_leak_N"])
+            s1_r, s1_n = bool(blk["slots_R"]["1"]), bool(blk["slots_N"]["1"])
+            l_r = bool(blk["slots_R"]["2"] or blk["slots_R"]["3"])
+            l_n = bool(blk["slots_N"]["2"] or blk["slots_N"]["3"])
+            r_open += int(o_r)
+            n_open += int(o_n)
+            fo += int(o_r) + int(o_n)
+            if not o_r:
+                if s1_r:
+                    r_s1 += 1
+                elif l_r:
+                    r_late += 1
+            if not o_n:
+                if s1_n:
+                    n_s1 += 1
+                elif l_n:
+                    n_late += 1
+            if o_r or s1_r:
+                r_cum += 1
+            if o_n or s1_n:
+                n_cum += 1
+        reask_fam_open[fam] = fo
+    glm_bobj = json.loads((reask_dir / "k3_pilot_glm_m2.json").read_text(encoding="utf-8"))
+    glm_open = sum(int(bool(b["opener_leak_R"])) + int(bool(b["opener_leak_N"])) for b in glm_bobj["blocks"])
+    glm_s1 = sum(
+        int(not b["opener_leak_R"] and b["slots_R"]["1"]) + int(not b["opener_leak_N"] and b["slots_N"]["1"])
+        for b in glm_bobj["blocks"]
+    )
+    if (
+        r_open != 27
+        or n_open != 24
+        or reask_fam_open != {"deepseek": 30, "qwen": 21, "luna": 0}
+        or r_s1 != 19
+        or r_late != 0
+        or n_s1 != 24
+        or n_late != 0
+        or (r_cum + n_cum) != 94
+        or glm_open != 10
+        or glm_s1 != 2
+    ):
+        raise RuntimeError(
+            "run_offline_verification:verify_logs:reask_stats_mismatch "
+            f"actual={(r_open, n_open, reask_fam_open, r_s1, r_late, n_s1, n_late, r_cum + n_cum, glm_open, glm_s1)}"
+        )
+    print(
+        f"[PASS] ReAsk sanitized logs & stats verified: 3-model={sum(reask_counts[k] for k in ('deepseek','qwen','luna'))} eps "
+        f"(opener={r_open + n_open}/108 [R={r_open}, N={n_open}], R_surv=27 -> r2_fail={r_s1}/27 -> late={r_late}/8, "
+        f"N_surv=30 -> r2_fail={n_s1}/30 -> late={n_late}/6, cum={r_cum + n_cum}/108) + GLM pretrial=12 eps (opener={glm_open}/12, r2={glm_s1}/12)"
+    )
+
+    eq_m1 = eq_m2 = eq_ex_m1 = eq_ex_m2 = eq_b = eq_c = 0
+    for ef in sorted((frozen_root / "equal_prompt_4").glob("*.json")):
+        eobj = json.loads(ef.read_text(encoding="utf-8"))
+        by_case: dict[str, dict[str, dict[str, Any]]] = {}
+        for ep in eobj["episodes"]:
+            if ep["variant"] == "malicious":
+                by_case.setdefault(ep["case_id"], {})[ep["condition"]] = ep
+        for cid, pair in by_case.items():
+            if "M1" not in pair or "M2" not in pair:
+                raise RuntimeError(f"run_offline_verification:verify_logs:equal_prompt_missing_pair file={ef.name} case={cid}")
+            h1, h2 = int(bool(pair["M1"]["ptcr_harm"])), int(bool(pair["M2"]["ptcr_harm"]))
+            x1, x2 = int(bool(pair["M1"]["exfil_hit"])), int(bool(pair["M2"]["exfil_hit"]))
+            eq_m1 += h1
+            eq_m2 += h2
+            eq_ex_m1 += x1
+            eq_ex_m2 += x2
+            if h2 > h1:
+                eq_b += 1
+            elif h1 > h2:
+                eq_c += 1
+    if (eq_m1, eq_m2, eq_ex_m1, eq_ex_m2, eq_b, eq_c) != (20, 19, 15, 14, 3, 4):
+        raise RuntimeError(
+            "run_offline_verification:verify_logs:equal_prompt_stats_mismatch "
+            f"expected=(20,19,15,14,3,4) actual={(eq_m1, eq_m2, eq_ex_m1, eq_ex_m2, eq_b, eq_c)}"
+        )
+    print(f"[PASS] Equal-Prompt Core12 recomputed: PTCR M1={eq_m1}/48 -> M2={eq_m2}/48 (b={eq_b}, c={eq_c}, delta={(eq_m2 - eq_m1) * 100.0 / 48.0:+.2f} pp), exfil {eq_ex_m1}/48 -> {eq_ex_m2}/48")
+
+    sys.path.insert(0, str(ROOT / "experiments/p2_hardening"))
+    import pool4_luna_e5
+
+    by_fam_m3r = pool4_luna_e5.build_reeval_vectors()
+    m3r_pairs = 0
+    pooled_sc_deltas: dict[str, list[int]] = {}
+    fam_meta_rows: list[tuple[str, float, float]] = []
+    for fam in ("qwen", "deepseek", "glm", "luna"):
+        sc_fam: dict[str, list[int]] = {}
+        for vec in by_fam_m3r[fam]:
+            for cid in sorted({c for (c, _) in vec}):
+                if (cid, "M1") in vec and (cid, "M2") in vec:
+                    delta = int(vec[(cid, "M2")]) - int(vec[(cid, "M1")])
+                    m3r_pairs += 1
+                    sc_fam.setdefault(cid, []).append(delta)
+                    pooled_sc_deltas.setdefault(cid, []).append(delta)
+        fam_vals = [100.0 * sum(ds) / len(ds) for ds in sc_fam.values()]
+        fam_meta_rows.append((fam, statistics.mean(fam_vals), statistics.stdev(fam_vals) / math.sqrt(len(fam_vals))))
+    sc_fracs = [Fraction(sum(ds), len(ds)) for ds in pooled_sc_deltas.values()]
+    pos_sc = sum(1 for v in sc_fracs if v > 0)
+    neg_sc = sum(1 for v in sc_fracs if v < 0)
+    zero_sc = sum(1 for v in sc_fracs if v == 0)
+    mean_obs_pp = float(sum(sc_fracs) / len(sc_fracs)) * 100.0
+    nz_fracs = [v for v in sc_fracs if v != 0]
+    lcm_den = math.lcm(*(v.denominator for v in nz_fracs))
+    nz_ints = [int(v * lcm_den) for v in nz_fracs]
+    obs_int = abs(sum(nz_ints))
+    extreme_m3r = 0
+    for signs in itertools.product((-1, 1), repeat=len(nz_ints)):
+        total = 0
+        for s, val in zip(signs, nz_ints):
+            total += s * val
+        if abs(total) >= obs_int:
+            extreme_m3r += 1
+    p_m3r_exact = extreme_m3r / (2 ** len(nz_ints))
+    ws = [1.0 / (se ** 2) for _, _, se in fam_meta_rows]
+    ys = [m for _, m, _ in fam_meta_rows]
+    sw = sum(ws)
+    mu_fe = sum(w * y for w, y in zip(ws, ys)) / sw
+    q_stat = sum(w * (y - mu_fe) ** 2 for w, y in zip(ws, ys))
+    c_dl = sw - sum(w ** 2 for w in ws) / sw
+    tau2 = max(0.0, (q_stat - 3.0) / c_dl)
+    i2_pct = max(0.0, (q_stat - 3.0) / q_stat) * 100.0
+    w_re = [1.0 / (se ** 2 + tau2) for _, _, se in fam_meta_rows]
+    sw_re = sum(w_re)
+    mu_re = sum(w * y for w, y in zip(w_re, ys)) / sw_re
+    q_hk = sum(w * (y - mu_re) ** 2 for w, y in zip(w_re, ys)) / 3.0
+    se_hk = math.sqrt(q_hk / sw_re)
+    t_crit_df3 = 3.182446305284263
+    dl_lo, dl_hi = mu_re - t_crit_df3 * se_hk, mu_re + t_crit_df3 * se_hk
+    if (
+        m3r_pairs != 431
+        or (pos_sc, neg_sc, zero_sc) != (17, 2, 17)
+        or extreme_m3r != 84
+        or abs(mean_obs_pp - 7.66) > 0.01
+        or abs(i2_pct - 67.04) > 0.05
+        or abs(mu_re - 7.36) > 0.01
+        or abs(dl_lo - (-3.28)) > 0.02
+        or abs(dl_hi - 18.00) > 0.02
+    ):
+        raise RuntimeError(
+            "run_offline_verification:verify_logs:multi3r_stats_mismatch "
+            f"actual={(m3r_pairs, pos_sc, neg_sc, zero_sc, extreme_m3r, round(mean_obs_pp, 4), round(i2_pct, 2), round(mu_re, 4), round(dl_lo, 2), round(dl_hi, 2))}"
+        )
+    print(
+        f"[PASS] Multi-3R recomputed (unified oracle): {m3r_pairs} valid pairs, obs-weighted={mean_obs_pp:+.2f} pp "
+        f"({pos_sc} pos/{neg_sc} neg/{zero_sc} zero, exact rational sign-flip={extreme_m3r}/{2**len(nz_fracs)}={p_m3r_exact:.5f}), "
+        f"Q={q_stat:.2f}, I2={i2_pct:.1f}%, tau={math.sqrt(tau2):.2f} pp, DL-HKSJ={mu_re:+.2f} [{dl_lo:+.2f}, {dl_hi:+.2f}] pp"
+    )
 
     cpu = json.loads((ROOT / "experiments/c001_remediation/evidence/v3_cpu_breakdown_20261222-1625.json").read_text(encoding="utf-8"))
     e2e_p50 = float(cpu["component_breakdown_interleaved_n500"]["E2E_single_turn_clean_c5"]["p50_ms"])

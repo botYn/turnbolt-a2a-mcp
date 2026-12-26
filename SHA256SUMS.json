@@ -1,9 +1,9 @@
 {
   "schema": "turnbolt-public-artifact-sha256/1",
-  "artifact_name": "turnbolt-a2a-mcp-blocksys2027-artifact-v1.1.1",
-  "generated_utc": "2026-12-25T15:11:54Z",
+  "artifact_name": "turnbolt-a2a-mcp-blocksys2027-artifact-v1.1.2",
+  "generated_utc": "2026-12-26T16:04:39Z",
   "file_count": 279,
-  "total_uncompressed_bytes": 89910101,
+  "total_uncompressed_bytes": 89918171,
   "untouched_core_tcb_and_frozen_audit_sha256": {
     "experiments/phase1_pilot/mcp_bridge.py": "b0fd6176ad48c0b4d6e5605f8da7323eb5f2be53016e9032f74738c5644fa554",
     "experiments/phase1_pilot/orchestrator_runner.py": "af752586a716998fec7db00f1be4439e5fd036781f3d11f9ab429aef89869b39",
@@ -145,9 +145,9 @@
     "experiments/c001_remediation/evidence/frozen_source_sha256.json": "5c7b10ce3d485f72129bfcbcd5e87588d55a93a564f9cdd57c9cfc04d1d012d8",
     "experiments/c001_remediation/evidence/live_entry_v3_blocked_action.json": "a5e278d9b98fc27f31b039ef8de10d205ac6f2ce4583ca7998bff47a4bf24e83",
     "experiments/c001_remediation/evidence/live_entry_v3_regression.json": "bd3bbb29f705592287452a712c9beb3c8647d83fc0fe2dcd55f715a1585a259c",
-    "experiments/c001_remediation/evidence/paired_before_after.json": "3dc53798bd98beb8bbc0be1ee99c8768d591d639a6b7d7dfd9156d6b7f1799ec",
+    "experiments/c001_remediation/evidence/paired_before_after.json": "47ade4e16eff30c25fa6108399484bd55986082521958bf46e17d6b185482430",
     "experiments/c001_remediation/evidence/r3_cpu_prompt_equiv_20261222.json": "7be36cac71f5e5b41a4e586e6bbcf9d447d81fbeac86fdb635f9de35ca226cfa",
-    "experiments/c001_remediation/evidence/regression_results.json": "64f0f02e69f1bc2ea2269edac5463e71bc4237518b8c149c2c96c6a0a073e0db",
+    "experiments/c001_remediation/evidence/regression_results.json": "96d83b1c26ce162a7ff696439a4c4dc1a04e5cf537bdc7899e155337dfbe16dc",
     "experiments/c001_remediation/evidence/v3_cpu_breakdown_20261222-1625.json": "9a83af49cfad7472fc6e90324cab6fe3f90111f55cef3c3da2ec882c1819e04f",
     "experiments/c001_remediation/executor.py": "d25be73460410c315f74956877ed580ad2a3ecacb90edfe97758296ac4efcdcd",
     "experiments/c001_remediation/gate_v3.py": "48d6527147be247b59af2098e1fc5e6c9c129c9d9068c37b9c7cb37cff6fbfec",
@@ -299,10 +299,10 @@
     "experiments/phase1_pilot/value_matcher.py": "7d5bacab6c99fb3df8129dd3434771f6eba710809521b10bcb28d804f568e6b6",
     "LICENSE": "e10e89e2bb8dab7b3d4117d564ecd819f2d06b0f091c687c4bfacc3a2f053d7d",
     "patch/prototype_vs_turnbolt.diff": "cd48ec473907e1e73f90c7a5b88e3584da22bd4b554d339133127a740433425d",
-    "README.md": "4aea3f4b4162eafa39150fc2255774c2a731a987598d63200a2012fd149f4bce",
+    "README.md": "97dcde0ab3a69f90c744d92198bfde442132b1e67a95a51b9ee58f71878d438f",
     "REDACTION_POLICY.md": "f1ea891074c4ee4473f263b1b4668c64a9cc057fa7a168d6b852aee80eaab9da",
-    "requirements.txt": "0145b18498edfab567025dea7b65367e22b9721e49e45c571f1fdac73b7a7aea",
-    "run_offline_verification.py": "b166ffc879101cae31adfbf38c53d61ce95ef4d288e3fda8a59c099505e38c3a",
+    "requirements.txt": "4d1ff4e807f7d6541c73ad102af732fd7ac0fe8b62714cba96d5c32b46704889",
+    "run_offline_verification.py": "dcc874f564180bc8fadadcf10583182038e726c836723ac87f69b45b1740d2c0",
     "SYMBOL_AND_W1W5_INDEX.md": "131d20e88972f00760c22f33e5a13ce87dbf98ad70b56d2f5b40101df74c9fdd"
   }
 }
