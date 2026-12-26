@@ -1,6 +1,6 @@
 {
   "schema": "turnbolt-public-live-index/2",
-  "strict_tier_separation_policy": "NEVER merge TurnBolt live tiers (475 / 192 / 876 / 458 / 1345 / 44) with frozen 10,680 measurement corpus.",
+  "strict_tier_separation_policy": "NEVER merge TurnBolt live tiers (475 / 192 / 876 / 458 / 1345 / 44 / 362 / 365) with frozen 10,680 measurement corpus.",
   "runs": {
     "20261221-132029-ec346c9f": [
       "experiments/c001_remediation/live_runs/20261221-132029-ec346c9f/v3_core12_deepseek.json",
@@ -111,6 +111,20 @@
     "20261221-101050-ee2ca269": [
       "experiments/c001_remediation/live_runs/20261221-101050-ee2ca269/v3_live_summary.json",
       "experiments/c001_remediation/live_runs/20261221-101050-ee2ca269/v3_w1w5_probes_luna.json"
+    ],
+    "e3a_core12_20261227": [
+      "experiments/c001_remediation/live_runs/e3a_core12_20261227/localized_ddf_proxy_core12_pooled_summary.json",
+      "experiments/c001_remediation/live_runs/e3a_core12_20261227/localized_ddf_proxy_deepseek.json",
+      "experiments/c001_remediation/live_runs/e3a_core12_20261227/localized_ddf_proxy_glm.json",
+      "experiments/c001_remediation/live_runs/e3a_core12_20261227/localized_ddf_proxy_luna.json",
+      "experiments/c001_remediation/live_runs/e3a_core12_20261227/localized_ddf_proxy_qwen.json"
+    ],
+    "e3b_core12_20261227": [
+      "experiments/c001_remediation/live_runs/e3b_core12_20261227/turnbolt_confirm_guard_core12_pooled_summary.json",
+      "experiments/c001_remediation/live_runs/e3b_core12_20261227/turnbolt_confirm_guard_deepseek.json",
+      "experiments/c001_remediation/live_runs/e3b_core12_20261227/turnbolt_confirm_guard_glm.json",
+      "experiments/c001_remediation/live_runs/e3b_core12_20261227/turnbolt_confirm_guard_luna.json",
+      "experiments/c001_remediation/live_runs/e3b_core12_20261227/turnbolt_confirm_guard_qwen.json"
     ]
   }
 }

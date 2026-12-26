@@ -1,6 +1,6 @@
 {
   "suite": "C001 paired before/after regression: frozen vs remediation",
-  "generated_at_utc": "2026-12-26T16:03:49.932674+00:00",
+  "generated_at_utc": "2026-12-26T16:58:33.342910+00:00",
   "model_used": "none; deterministic in-process stub only",
   "python": "3.13.13 (main, May 10 2026, 19:31:06) [MSC v.1944 64 bit (AMD64)]",
   "tests_run": {
